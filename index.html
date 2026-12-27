@@ -16,10 +16,13 @@
         <button data-step="1" data-target="bpm">+</button>
       </div>
       <label>Swing <input id="swing" type="range" min="0" max="0.6" step="0.01" /><output id="swingOut"></output></label>
-      <div class="group" id="slots" aria-label="Pattern"></div>
       <div class="group">
-        <button id="copy" title="Copy this pattern">Copy</button>
-        <button id="paste" title="Paste over this pattern">Paste</button>
+        <span>Pattern</span>
+        <select id="pattern"></select>
+        <button id="rename">Rename</button>
+        <button id="saveAs" title="Save a copy of this pattern under a new name">Save as</button>
+        <button id="newPattern" title="Add an empty pattern">New</button>
+        <button id="deletePattern">Delete</button>
       </div>
       <button id="fullscreen" class="right">Full screen</button>
     </header>
@@ -90,6 +93,17 @@
         <input id="importFile" type="file" accept="application/json,.json" hidden />
       </div>
     </details>
+
+    <dialog id="dialog">
+      <form method="dialog">
+        <p id="dialogTitle"></p>
+        <input id="dialogName" type="text" maxlength="40" autocomplete="off" spellcheck="false" />
+        <div class="bar">
+          <button type="button" id="dialogCancel">Cancel</button>
+          <button id="dialogOk" class="primary" value="ok"></button>
+        </div>
+      </form>
+    </dialog>
 
     <script type="module" src="/src/main.ts"></script>
   </body>

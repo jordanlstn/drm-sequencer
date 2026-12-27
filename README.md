@@ -22,7 +22,8 @@ Open http://localhost:5173 in Chrome or Edge (Web MIDI is needed for the DRM1; F
 - The bar under the grid edits the selected track: `Hits` spreads that many hits evenly, `Length` sets the track's own length (1 to 64) so tracks can loop against each other.
 - The grid shows 16 steps at a time. Longer patterns get pages (up to four). **Follow** keeps the playing page on screen; picking a page yourself turns Follow off so you can stay and edit.
 - **Double** repeats what is there into the next steps and doubles the length, for the whole pattern or just the selected track, so you can vary the second half. It stops at 64 steps.
-- Rotate all, swing, eight pattern slots with copy and paste, and four starting patterns.
+- Patterns are named and chosen from the **Pattern** dropdown. **Save as** keeps a copy under a new name, **New** adds an empty one, plus **Rename** and **Delete**.
+- Rotate all, swing, and four starting patterns.
 - Space starts and stops.
 - Under **MIDI and files**: pick the MIDI output and channel, set the note each DRM1 instrument listens to, turn the built-in sounds off, and save or open a project as JSON.
 

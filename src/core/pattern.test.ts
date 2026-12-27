@@ -6,6 +6,8 @@ import {
   applyEuclid,
   doubleTrack,
   defaultProject,
+  emptyPattern,
+  nextName,
   emptyTrack,
   euclid,
   fromTemplate,
@@ -92,6 +94,25 @@ describe('templates and loading', () => {
   it('round-trips a project through JSON', () => {
     const p = defaultProject();
     expect(normalizeProject(JSON.parse(JSON.stringify(p)))).toEqual(p);
+  });
+
+  it('turns old numbered slots into named patterns, dropping unused ones', () => {
+    const blank = { tracks: [] };
+    const used = { tracks: [{ steps: [2], length: 16 }] };
+    const p = normalizeProject({ current: 5, patterns: [used, blank, blank, used, blank, blank, blank, blank] });
+    expect(p.patterns.map((x) => x.name)).toEqual(['Pattern 1', 'Pattern 4', 'Pattern 6']);
+    expect(p.current).toBe(2);
+  });
+
+  it('keeps named patterns even when empty', () => {
+    const p = defaultProject();
+    p.patterns.push(emptyPattern('Fill idea'));
+    p.current = 1;
+    expect(normalizeProject(JSON.parse(JSON.stringify(p)))).toEqual(p);
+  });
+
+  it('picks the first free default name', () => {
+    expect(nextName([emptyPattern('Pattern 1'), emptyPattern('Pattern 3')])).toBe('Pattern 2');
   });
 
   it('repairs bad input', () => {

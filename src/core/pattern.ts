@@ -2,7 +2,7 @@
 // so this file is the part that carries over to a plugin later.
 
 export const MAX_STEPS = 64;
-export const PATTERN_SLOTS = 8;
+export const NAME_MAX = 40;
 
 /** The DRM1's eight instruments, in panel order. Notes are defaults; the unit learns its own. */
 export const VOICES = [
@@ -28,6 +28,7 @@ export interface Track {
 }
 
 export interface Pattern {
+  name: string;
   tracks: Track[];
 }
 
@@ -47,18 +48,24 @@ export function emptyTrack(length = 16): Track {
   return { steps: new Array<Level>(MAX_STEPS).fill(0), length, mute: false };
 }
 
-export function emptyPattern(length = 16): Pattern {
-  return { tracks: VOICES.map(() => emptyTrack(length)) };
+export function emptyPattern(name = 'Pattern 1', length = 16): Pattern {
+  return { name, tracks: VOICES.map(() => emptyTrack(length)) };
+}
+
+/** First unused "Pattern N" style name, counting up from `from`. */
+export function nextName(patterns: Pattern[], base = 'Pattern', from = 1): string {
+  for (let n = from; ; n++) {
+    const name = `${base} ${n}`;
+    if (!patterns.some((p) => p.name === name)) return name;
+  }
 }
 
 export function defaultProject(): Project {
-  const patterns = Array.from({ length: PATTERN_SLOTS }, () => emptyPattern());
-  patterns[0] = fromTemplate(TEMPLATES[0]);
   return {
     bpm: TEMPLATES[0].bpm,
     swing: 0,
     current: 0,
-    patterns,
+    patterns: [fromTemplate(TEMPLATES[0])],
     midi: { output: '', channel: 10, notes: VOICES.map((v) => v.note) },
     preview: true,
   };
@@ -177,6 +184,7 @@ export function parseRow(row: string): Level[] {
 
 export function fromTemplate(t: Template): Pattern {
   return {
+    name: t.name,
     tracks: VOICES.map((v) => {
       const row = t.rows[v.id];
       return row ? { steps: parseRow(row), length: row.length, mute: false } : emptyTrack();
@@ -189,24 +197,38 @@ export function normalizeProject(raw: unknown): Project {
   const base = defaultProject();
   if (!raw || typeof raw !== 'object') return base;
   const r = raw as Partial<Project>;
-  const patterns = base.patterns.map((_, p) => {
-    const src = r.patterns?.[p];
-    return {
-      tracks: VOICES.map((_, t) => {
-        const tr = src?.tracks?.[t];
-        const steps = new Array<Level>(MAX_STEPS).fill(0);
-        if (Array.isArray(tr?.steps)) {
-          tr.steps.slice(0, MAX_STEPS).forEach((s, i) => (steps[i] = clamp(Number(s) | 0, 0, 3) as Level));
-        }
-        return { steps, length: clamp(Number(tr?.length) || 16, 1, MAX_STEPS), mute: !!tr?.mute };
-      }),
-    };
-  });
+  const src: Partial<Pattern>[] = Array.isArray(r.patterns) ? r.patterns : [];
+
+  let patterns: Pattern[] = src.map((pat, p) => ({
+    name:
+      typeof pat?.name === 'string' && pat.name.trim() ? pat.name.trim().slice(0, NAME_MAX) : `Pattern ${p + 1}`,
+    tracks: VOICES.map((_, t) => {
+      const tr = pat?.tracks?.[t];
+      const steps = new Array<Level>(MAX_STEPS).fill(0);
+      if (Array.isArray(tr?.steps)) {
+        tr.steps.slice(0, MAX_STEPS).forEach((s, i) => (steps[i] = clamp(Number(s) | 0, 0, 3) as Level));
+      }
+      return { steps, length: clamp(Number(tr?.length) || 16, 1, MAX_STEPS), mute: !!tr?.mute };
+    }),
+  }));
+  let current = clamp(Number(r.current) | 0, 0, Math.max(0, patterns.length - 1));
+
+  // Older projects had eight unnamed slots: keep the ones in use, drop the blanks.
+  if (src.some((pat) => typeof pat?.name !== 'string')) {
+    const open = patterns[current];
+    patterns = patterns.filter((pat) => pat === open || pat.tracks.some((t) => hitCount(t) > 0));
+    current = patterns.indexOf(open);
+  }
+  if (!patterns.length) {
+    patterns = base.patterns;
+    current = 0;
+  }
+
   return {
     bpm: clamp(Number(r.bpm) || base.bpm, 40, 300),
     swing: clamp(Number(r.swing) || 0, 0, 0.6),
-    current: clamp(Number(r.current) | 0, 0, PATTERN_SLOTS - 1),
-    patterns: r.patterns ? patterns : base.patterns,
+    current,
+    patterns,
     midi: {
       output: typeof r.midi?.output === 'string' ? r.midi.output : '',
       channel: clamp(Number(r.midi?.channel) || 10, 1, 16),

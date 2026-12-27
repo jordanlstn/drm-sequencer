@@ -1,7 +1,6 @@
 import './style.css';
 import {
   MAX_STEPS,
-  PATTERN_SLOTS,
   TEMPLATES,
   VELOCITY,
   VOICES,
@@ -13,11 +12,11 @@ import {
   emptyPattern,
   fromTemplate,
   hitCount,
+  nextName,
   normalizeProject,
   rotate,
   setLength,
   type Level,
-  type Pattern,
   type Project,
   type Track,
 } from './core/pattern';
@@ -40,7 +39,6 @@ function load(): Project {
 }
 
 let project = load();
-let clipboard: Pattern | undefined;
 let selected = 0; // track shown in the track bar
 let drawLevel: Level = 2;
 const PAGE = 16; // steps on screen at once
@@ -150,6 +148,8 @@ function frame() {
 // ---- grid ------------------------------------------------------------------
 
 const grid = $('grid');
+const patternSelect = $<HTMLSelectElement>('pattern');
+let patternSig = '';
 
 function render() {
   const p = pattern();
@@ -185,12 +185,15 @@ function render() {
     b.classList.toggle('on', Number(b.dataset.level) === drawLevel);
   });
 
-  $('slots').innerHTML = project.patterns
-    .map((pat, i) => {
-      const used = pat.tracks.some((t) => hitCount(t) > 0);
-      return `<button data-slot="${i}" class="${i === project.current ? 'on' : ''}${used ? ' used' : ''}">${i + 1}</button>`;
-    })
-    .join('');
+  // Only rebuild the list when it changes, so an open dropdown isn't disturbed.
+  const sig = JSON.stringify([project.current, project.patterns.map((x) => x.name)]);
+  if (sig !== patternSig) {
+    patternSig = sig;
+    patternSelect.innerHTML = '';
+    project.patterns.forEach((x, i) => patternSelect.add(new Option(x.name, String(i))));
+    patternSelect.value = String(project.current);
+    $<HTMLButtonElement>('deletePattern').disabled = project.patterns.length < 2;
+  }
 
   $<HTMLInputElement>('bpm').value = String(project.bpm);
   $<HTMLInputElement>('swing').value = String(project.swing);
@@ -328,18 +331,68 @@ $<HTMLInputElement>('swing').addEventListener('input', (e) => {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(project));
 });
 
-$('slots').addEventListener('click', (e) => {
-  const slot = (e.target as HTMLElement).dataset.slot;
-  if (slot === undefined) return;
-  project.current = Number(slot);
+// ---- pattern list ----------------------------------------------------------
+
+const dialog = $<HTMLDialogElement>('dialog');
+const dialogName = $<HTMLInputElement>('dialogName');
+$('dialogCancel').addEventListener('click', () => dialog.close('cancel'));
+
+/**
+ * Ask for a name, or just for a yes when `name` is null.
+ * Resolves to the trimmed name ('' for a plain yes), or null if cancelled or left blank.
+ */
+function ask(title: string, name: string | null, ok: string): Promise<string | null> {
+  $('dialogTitle').textContent = title;
+  $('dialogOk').textContent = ok;
+  dialogName.hidden = name === null;
+  dialogName.value = name ?? '';
+  dialog.returnValue = '';
+  dialog.showModal();
+  if (name !== null) dialogName.select();
+  return new Promise((resolve) => {
+    dialog.addEventListener(
+      'close',
+      () => {
+        const value = dialogName.value.trim();
+        resolve(dialog.returnValue === 'ok' && (name === null || value) ? value : null);
+      },
+      { once: true },
+    );
+  });
+}
+
+function openPattern(index: number) {
+  project.current = index;
+  page = 0;
+  commit();
+}
+
+patternSelect.addEventListener('change', () => openPattern(Number(patternSelect.value)));
+
+$('rename').addEventListener('click', async () => {
+  const name = await ask('Rename pattern', pattern().name, 'Rename');
+  if (name === null) return;
+  pattern().name = name;
   commit();
 });
 
-$('copy').addEventListener('click', () => (clipboard = structuredClone(pattern())));
-$('paste').addEventListener('click', () => {
-  if (!clipboard) return;
-  project.patterns[project.current] = structuredClone(clipboard);
-  commit();
+$('saveAs').addEventListener('click', async () => {
+  const name = await ask('Save a copy as', nextName(project.patterns, pattern().name.replace(/\s+\d+$/, ''), 2), 'Save');
+  if (name === null) return;
+  project.patterns.push({ ...structuredClone(pattern()), name });
+  openPattern(project.patterns.length - 1);
+});
+
+$('newPattern').addEventListener('click', () => {
+  project.patterns.push(emptyPattern(nextName(project.patterns)));
+  openPattern(project.patterns.length - 1);
+});
+
+$('deletePattern').addEventListener('click', async () => {
+  if (project.patterns.length < 2) return;
+  if ((await ask(`Delete "${pattern().name}"? This can't be undone.`, null, 'Delete')) === null) return;
+  project.patterns.splice(project.current, 1);
+  openPattern(Math.min(project.current, project.patterns.length - 1));
 });
 
 const templateSelect = $<HTMLSelectElement>('template');
@@ -348,7 +401,7 @@ templateSelect.addEventListener('change', () => {
   const t = TEMPLATES[Number(templateSelect.value)];
   templateSelect.value = '';
   if (!t) return;
-  project.patterns[project.current] = fromTemplate(t);
+  project.patterns[project.current] = { ...fromTemplate(t), name: pattern().name };
   project.bpm = t.bpm;
   commit();
 });
@@ -379,7 +432,7 @@ $('follow').addEventListener('click', () => {
   render();
 });
 $('clearAll').addEventListener('click', () => {
-  project.patterns[project.current] = emptyPattern();
+  project.patterns[project.current] = emptyPattern(pattern().name);
   commit();
 });
 
@@ -475,7 +528,6 @@ importFile.addEventListener('change', async () => {
 
 // ---- start -----------------------------------------------------------------
 
-console.assert(project.patterns.length === PATTERN_SLOTS);
 render();
 renderNotes();
 renderMidi();
