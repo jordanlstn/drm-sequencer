@@ -6,6 +6,9 @@ import {
   applyEuclid,
   doubleTrack,
   defaultProject,
+  ducked,
+  playPattern,
+  playTrack,
   emptyPattern,
   nextName,
   emptyTrack,
@@ -109,6 +112,57 @@ describe('played (density)', () => {
     played(track, 0.3);
     played(track, 1.8);
     expect(track.steps).toEqual(before);
+  });
+});
+
+describe('density modes, reshuffle and ducking', () => {
+  const kick = { ...emptyTrack(16), steps: parseRow('x...x...x...x...') };
+
+  it('echo repeats hits 3 steps later, then 6', () => {
+    expect(played({ ...kick, mode: 'echo' }, 1.5, 0).join('')).toBe('2001200120012001');
+    expect(played({ ...kick, mode: 'echo' }, 2, 0).join('')).toBe('2011201120112011');
+  });
+
+  it('rolls repeat existing hits without adding steps', () => {
+    const p = playTrack({ ...kick, mode: 'rolls' }, 2, 0);
+    expect(p.levels.join('')).toBe(row(kick));
+    expect(p.rolls.filter((r) => r > 1).sort()).toEqual([2, 3]);
+    expect(p.rolls[0]).toBe(1); // the downbeat is the last to roll
+  });
+
+  it('accents raise hits a level and add nothing', () => {
+    const t = { ...emptyTrack(8), steps: parseRow('X.o.x...'), mode: 'accents' as const };
+    expect(played(t, 2).join('')).toBe('30203000');
+  });
+
+  it('"nothing" leaves the right half of the slider inert', () => {
+    expect(played({ ...kick, mode: 'off' }, 2, 0).join('')).toBe(row(kick));
+  });
+
+  it('reshuffling is repeatable and still only adds or only removes', () => {
+    const hat = { ...emptyTrack(16), steps: parseRow('x.xox.x.x.xox.x.'), seed: 4242 };
+    expect(played(hat, 1.6, 5)).toEqual(played(hat, 1.6, 5));
+    const thin = played(hat, 0.5, 5);
+    thin.forEach((v, i) => expect(v === 0 || v === hat.steps[i]).toBe(true));
+    played(hat, 1.6, 5).forEach((v, i) => expect(hat.steps[i] ? v : v <= 1).toBeTruthy());
+  });
+
+  it('a track steps aside when the track it ducks for plays', () => {
+    const p = emptyPattern();
+    p.tracks[0] = kick;
+    p.tracks[1] = { ...emptyTrack(16), steps: parseRow('xxxxxxxxxxxxxxxx'), duck: 0 };
+    const plays = playPattern(p);
+    expect([0, 1, 4, 5].map((s) => ducked(p, plays, 1, s))).toEqual([true, false, true, false]);
+    expect(ducked(p, plays, 0, 0)).toBe(false);
+    p.tracks[0] = { ...kick, mute: true };
+    expect(ducked(p, playPattern(p), 1, 0)).toBe(false);
+  });
+
+  it('ducking follows what density makes the other track play', () => {
+    const p = emptyPattern();
+    p.tracks[0] = { ...kick, density: 0 };
+    p.tracks[1] = { ...emptyTrack(16), steps: parseRow('x'), duck: 0 };
+    expect(ducked(p, playPattern(p), 1, 0)).toBe(false);
   });
 });
 

@@ -244,6 +244,14 @@ dialog .bar {
   background: #3a3122;
   border: 2px dashed var(--hit);
 }
+/* a hit that density has raised a level */
+.cell.up {
+  border: 2px dashed #fff;
+}
+/* a hit that fires more than once in its step */
+.cell.roll {
+  background-image: repeating-linear-gradient(90deg, transparent 0 7px, rgb(0 0 0 / 0.4) 7px 10px);
+}
 .cell.ph {
   outline: 3px solid var(--play);
   outline-offset: 1px;

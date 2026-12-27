@@ -1,6 +1,7 @@
 import './style.css';
 import {
   MAX_STEPS,
+  MODES,
   TEMPLATES,
   VELOCITY,
   VOICES,
@@ -9,16 +10,18 @@ import {
   clearTrack,
   defaultProject,
   doubleTrack,
-  effectiveDensity,
+  ducked,
   emptyPattern,
   fromTemplate,
   hitCount,
   nextName,
   normalizeProject,
-  played,
+  playPattern,
   rotate,
   setLength,
   type Level,
+  type Mode,
+  type TrackPlay,
   type Project,
   type Track,
 } from './core/pattern';
@@ -152,25 +155,37 @@ function frame() {
 const grid = $('grid');
 const patternSelect = $<HTMLSelectElement>('pattern');
 let patternSig = '';
+const modeSelect = $<HTMLSelectElement>('mode');
+const duckSelect = $<HTMLSelectElement>('duck');
+MODES.forEach((m) => modeSelect.add(new Option(m.name, m.id)));
+duckSelect.add(new Option('Nothing', '-1'));
+VOICES.forEach((v, i) => duckSelect.add(new Option(v.name, String(i))));
 
-/** One page of a track's steps, marking what density is holding back or adding. */
-function cellsHtml(t: Track, i: number): string {
+/** One page of a track's steps, marking what density and ducking change. */
+function cellsHtml(t: Track, i: number, plays: TrackPlay[]): string {
   const first = page * PAGE;
-  const live = played(t, effectiveDensity(pattern(), t), i);
+  const play = plays[i];
   const shown = clamp(t.length - first, 0, PAGE);
   return Array.from({ length: shown }, (_, k) => {
     const s = first + k;
-    const alt = Math.floor(s / 4) % 2 ? ' alt' : '';
-    const mark = t.steps[s] && !live[s] ? ' cut' : !t.steps[s] && live[s] ? ' add' : '';
-    return `<div class="cell l${t.steps[s]}${alt}${mark}" data-t="${i}" data-s="${s}"></div>`;
+    const wrote = t.steps[s];
+    const sounds = ducked(pattern(), plays, i, s) ? 0 : play.levels[s];
+    let cls = `l${wrote}`;
+    if (wrote && !sounds) cls += ' cut';
+    else if (!wrote && sounds) cls += ' add';
+    else if (sounds > wrote) cls = `l${sounds} up`;
+    if (sounds && play.rolls[s] > 1) cls += ' roll';
+    if (Math.floor(s / 4) % 2) cls += ' alt';
+    return `<div class="cell ${cls}" data-t="${i}" data-s="${s}"></div>`;
   }).join('');
 }
 
 /** Redraw only the steps, leaving a slider that is being dragged alone. */
 function refreshCells() {
+  const plays = playPattern(pattern());
   grid.querySelectorAll<HTMLElement>('.cells').forEach((el) => {
     const i = Number(el.dataset.row);
-    el.innerHTML = cellsHtml(pattern().tracks[i], i);
+    el.innerHTML = cellsHtml(pattern().tracks[i], i, plays);
   });
   showPlayhead();
 }
@@ -182,10 +197,11 @@ const save = () => localStorage.setItem(STORAGE_KEY, JSON.stringify(project));
 function render() {
   const p = pattern();
   const pages = pageCount();
+  const plays = playPattern(p);
   page = clamp(page, 0, pages - 1);
   grid.innerHTML = p.tracks
     .map((t, i) => {
-      const cells = cellsHtml(t, i);
+      const cells = cellsHtml(t, i, plays);
       return `<div class="row${t.mute ? ' muted-row' : ''}${i === selected ? ' selected' : ''}">
         <button class="name" data-act="select" data-t="${i}">${VOICES[i].name}</button>
         <button class="mini${t.mute ? ' on' : ''}" data-act="mute" data-t="${i}" title="Mute">M</button>
@@ -202,6 +218,10 @@ function render() {
   $<HTMLInputElement>('hits').value = String(hitCount(sel));
   $<HTMLInputElement>('hits').max = String(sel.length);
   $<HTMLInputElement>('len').value = String(sel.length);
+  modeSelect.value = sel.mode;
+  duckSelect.value = String(sel.duck);
+  [...duckSelect.options].forEach((o) => (o.disabled = Number(o.value) === selected));
+  $<HTMLButtonElement>('unshuffle').disabled = sel.seed === 0;
   $<HTMLButtonElement>('doubleTrack').disabled = sel.length * 2 > MAX_STEPS;
   $<HTMLButtonElement>('doubleAll').disabled = p.tracks.every((t) => t.length * 2 > MAX_STEPS);
   document.querySelectorAll<HTMLElement>('#draw button').forEach((b) => {
@@ -341,6 +361,17 @@ $('draw').addEventListener('click', (e) => {
   drawLevel = Number(level) as Level;
   render();
 });
+
+modeSelect.addEventListener('change', () => {
+  editTrack(selected, (tr) => ({ ...tr, mode: modeSelect.value as Mode }));
+});
+duckSelect.addEventListener('change', () => {
+  editTrack(selected, (tr) => ({ ...tr, duck: Number(duckSelect.value) }));
+});
+$('reshuffle').addEventListener('click', () => {
+  editTrack(selected, (tr) => ({ ...tr, seed: 1 + Math.floor(Math.random() * 99999) }));
+});
+$('unshuffle').addEventListener('click', () => editTrack(selected, (tr) => ({ ...tr, seed: 0 })));
 
 // − / + buttons next to a number box, so nothing needs the on-screen keyboard
 document.addEventListener('click', (e) => {

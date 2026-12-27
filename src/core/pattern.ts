@@ -20,6 +20,16 @@ export const VOICES = [
 export type Level = 0 | 1 | 2 | 3;
 export const VELOCITY: Record<Level, number> = { 0: 0, 1: 45, 2: 100, 3: 127 };
 
+/** What the right half of a track's density slider does. */
+export type Mode = 'ghosts' | 'echo' | 'rolls' | 'accents' | 'off';
+export const MODES: { id: Mode; name: string }[] = [
+  { id: 'ghosts', name: 'Ghost hits' },
+  { id: 'echo', name: 'Echo' },
+  { id: 'rolls', name: 'Rolls' },
+  { id: 'accents', name: 'Accents' },
+  { id: 'off', name: 'Nothing' },
+];
+
 export interface Track {
   /** Always MAX_STEPS long; only the first `length` steps play. */
   steps: Level[];
@@ -27,6 +37,11 @@ export interface Track {
   mute: boolean;
   /** 0..2. 1 plays the track as written, lower thins it, higher adds ghost hits. */
   density: number;
+  mode: Mode;
+  /** 0 is the standard placement; any other value reshuffles what density adds and drops. */
+  seed: number;
+  /** Index of a track this one steps aside for (silent on steps where that one plays), or -1. */
+  duck: number;
 }
 
 export interface Pattern {
@@ -49,7 +64,15 @@ export interface Project {
 export const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
 export function emptyTrack(length = 16): Track {
-  return { steps: new Array<Level>(MAX_STEPS).fill(0), length, mute: false, density: 1 };
+  return {
+    steps: new Array<Level>(MAX_STEPS).fill(0),
+    length,
+    mute: false,
+    density: 1,
+    mode: 'ghosts',
+    seed: 0,
+    duck: -1,
+  };
 }
 
 export function emptyPattern(name = 'Pattern 1', length = 16): Pattern {
@@ -127,7 +150,11 @@ const densityOr1 = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) 
 /** How strong a step's position is in the bar: downbeat 5, down to odd 16ths 1. */
 const weight = (s: number) => (s % 16 === 0 ? 5 : s % 8 === 0 ? 4 : s % 4 === 0 ? 3 : s % 2 === 0 ? 2 : 1);
 /** A fixed 0..1 value per step, so ties break the same way every time. */
-const jitter = (s: number) => ((s * 2654435761) >>> 0) / 2 ** 32;
+const jitter = (s: number) => {
+  let x = (s + 1) * 2654435761;
+  x = ((x >>> 0) ^ ((x >>> 0) >>> 15)) * 2246822519;
+  return (x >>> 0) / 2 ** 32;
+};
 
 export function effectiveDensity(pattern: Pattern, track: Track): number {
   return clamp(track.density + pattern.density - 1, 0, 2);
@@ -165,46 +192,126 @@ const ADD_PROFILES: AddProfile[] = [
 ];
 const DEFAULT_PROFILE: AddProfile = { want: new Array(16).fill(0.5), apart: 0.35, most: 0.5 };
 
+export interface TrackPlay {
+  /** Level of each playing step after density. */
+  levels: Level[];
+  /** How many times each step fires within its 16th: 1 normally, 2 or 3 for a roll. */
+  rolls: number[];
+}
+
 /**
  * What a track actually plays at a given density. The written steps are never changed.
+ *
  * Below 1, hits drop out weakest first: ghosts before normal hits before accents,
- * and off-beat positions before strong ones. Above 1, ghost hits are added in empty
- * steps, placed by the drum's own preferences (`voice` is its index in VOICES).
- * The order is fixed, so moving the slider back always gives the same result.
+ * and off-beat positions before strong ones.
+ *
+ * Above 1, the track's mode decides:
+ *  - ghosts: ghost hits in empty steps, placed by the drum's own preferences
+ *    (`voice` is its index in VOICES)
+ *  - echo: a ghost copy of each hit 3 steps later, then another 6 steps later
+ *  - rolls: hits late in the bar fire two or three times within their step
+ *  - accents: hits are raised a level, strongest positions first
+ *  - off: nothing
+ *
+ * For a given seed the order is fixed, so moving the slider back always gives the same result.
  */
-export function played(track: Track, density: number, voice = -1): Level[] {
+export function playTrack(track: Track, density: number, voice = -1): TrackPlay {
   const n = track.length;
-  const out = track.steps.slice(0, n);
-  if (density === 1) return out;
+  const levels = track.steps.slice(0, n);
+  const rolls = new Array<number>(n).fill(1);
+  const result = { levels, rolls };
+  if (density === 1) return result;
   const hits: number[] = [];
   const empty: number[] = [];
-  out.forEach((level, i) => (level ? hits : empty).push(i));
-  if (!hits.length) return out;
+  levels.forEach((level, i) => (level ? hits : empty).push(i));
+  if (!hits.length) return result;
+
+  // A reshuffled track gets a different, and stronger, random nudge per step.
+  const shuffled = track.seed !== 0;
+  const jit = (i: number) => jitter(i + track.seed * 7919);
+  const strength = (i: number) => levels[i] * 10 + weight(i) + jit(i) * (shuffled ? 2.5 : 0.9);
+  const strongestFirst = (list: number[], by: (i: number) => number) => list.slice().sort((a, b) => by(b) - by(a));
 
   if (density < 1) {
-    const rank = (i: number) => out[i] * 10 + weight(i) + jitter(i) * 0.9;
-    hits.sort((a, b) => rank(b) - rank(a));
-    hits.slice(Math.round(density * hits.length)).forEach((i) => (out[i] = 0));
-  } else {
-    const profile = ADD_PROFILES[voice] ?? DEFAULT_PROFILE;
-    const score = new Map(empty.map((i) => [i, profile.want[i % 16] + jitter(i) * 0.1]));
-    const crowd = (i: number) => {
-      for (const near of [(i + 1) % n, (i - 1 + n) % n]) {
-        if (score.has(near)) score.set(near, score.get(near)! - profile.apart);
-      }
-    };
-    hits.forEach(crowd);
-    // Take the best step, then make its neighbours less attractive, and repeat.
-    for (let left = Math.round((density - 1) * empty.length * profile.most); left > 0; left--) {
-      let best = -1;
-      for (const [i, v] of score) if (best < 0 || v > score.get(best)!) best = i;
-      if (best < 0) break;
-      out[best] = 1;
-      score.delete(best);
-      crowd(best);
-    }
+    strongestFirst(hits, strength)
+      .slice(Math.round(density * hits.length))
+      .forEach((i) => (levels[i] = 0));
+    return result;
   }
-  return out;
+
+  const amount = density - 1;
+  switch (track.mode) {
+    case 'ghosts': {
+      const profile = ADD_PROFILES[voice] ?? DEFAULT_PROFILE;
+      const score = new Map(empty.map((i) => [i, profile.want[i % 16] + jit(i) * (shuffled ? 0.4 : 0.1)]));
+      const crowd = (i: number) => {
+        for (const near of [(i + 1) % n, (i - 1 + n) % n]) {
+          if (score.has(near)) score.set(near, score.get(near)! - profile.apart);
+        }
+      };
+      hits.forEach(crowd);
+      // Take the best step, then make its neighbours less attractive, and repeat.
+      for (let left = Math.round(amount * empty.length * profile.most); left > 0; left--) {
+        let best = -1;
+        for (const [i, v] of score) if (best < 0 || v > score.get(best)!) best = i;
+        if (best < 0) break;
+        levels[best] = 1;
+        score.delete(best);
+        crowd(best);
+      }
+      break;
+    }
+    case 'echo': {
+      const spots: number[] = [];
+      for (const gap of [3, 6]) {
+        for (const i of strongestFirst(hits, strength)) {
+          const at = (i + gap) % n;
+          if (!levels[at] && !spots.includes(at)) spots.push(at);
+        }
+      }
+      spots.slice(0, Math.round(amount * spots.length)).forEach((i) => (levels[i] = 1));
+      break;
+    }
+    case 'rolls': {
+      const late = (i: number) => (i % 16) / 16 + jit(i) * (shuffled ? 1 : 0.3);
+      const count = Math.round(amount * hits.length * 0.6);
+      strongestFirst(hits, late)
+        .slice(0, count)
+        .forEach((i, k) => (rolls[i] = k < count * (amount - 0.5) ? 3 : 2));
+      break;
+    }
+    case 'accents': {
+      const raisable = hits.filter((i) => levels[i] < 3);
+      strongestFirst(raisable, (i) => weight(i) + jit(i) * (shuffled ? 2.5 : 0.9))
+        .slice(0, Math.round(amount * raisable.length))
+        .forEach((i) => (levels[i] = (levels[i] + 1) as Level));
+      break;
+    }
+    case 'off':
+      break;
+  }
+  return result;
+}
+
+/** Just the levels from playTrack. */
+export function played(track: Track, density: number, voice = -1): Level[] {
+  return playTrack(track, density, voice).levels;
+}
+
+/** Every track of a pattern at its current density, before ducking. */
+export function playPattern(pattern: Pattern): TrackPlay[] {
+  return pattern.tracks.map((t, voice) => playTrack(t, effectiveDensity(pattern, t), voice));
+}
+
+/**
+ * Whether `voice` is silenced on a step because the track it steps aside for plays there.
+ * `step` counts from the start of playback, so tracks of different lengths line up correctly.
+ */
+export function ducked(pattern: Pattern, plays: TrackPlay[], voice: number, step: number): boolean {
+  const d = pattern.tracks[voice].duck;
+  if (d < 0 || d === voice) return false;
+  const by = pattern.tracks[d];
+  return !by.mute && plays[d].levels[step % by.length] > 0;
 }
 
 // ---- starting points -------------------------------------------------------
@@ -279,7 +386,7 @@ export function fromTemplate(t: Template): Pattern {
     density: 1,
     tracks: VOICES.map((v) => {
       const row = t.rows[v.id];
-      return row ? { steps: parseRow(row), length: row.length, mute: false, density: 1 } : emptyTrack();
+      return row ? { ...emptyTrack(row.length), steps: parseRow(row) } : emptyTrack();
     }),
   };
 }
@@ -306,6 +413,9 @@ export function normalizeProject(raw: unknown): Project {
         length: clamp(Number(tr?.length) || 16, 1, MAX_STEPS),
         mute: !!tr?.mute,
         density: densityOr1(tr?.density),
+        mode: MODES.some((m) => m.id === tr?.mode) ? tr!.mode! : 'ghosts',
+        seed: clamp(Number(tr?.seed) | 0, 0, 1e6),
+        duck: Number.isInteger(tr?.duck) && tr!.duck! >= 0 && tr!.duck! < VOICES.length && tr!.duck !== t ? tr!.duck! : -1,
       };
     }),
   }));
