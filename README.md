@@ -20,6 +20,7 @@ Open http://localhost:5173 in Chrome or Edge (Web MIDI is needed for the DRM1; F
 - The layout is sized for a touch screen. Tap or drag along a track to draw hits at the level chosen under **Draw** (ghost, normal, accent). Tapping a hit that is already at that level removes it.
 - Per track: tap the name to select it, `M` mutes, ◀ ▶ rotate.
 - The bar under the grid edits the selected track: `Hits` spreads that many hits evenly, `Length` sets the track's own length (1 to 64) so tracks can loop against each other.
+- The grid shows 16 steps at a time. Longer patterns get pages (up to four). **Follow** keeps the playing page on screen; picking a page yourself turns Follow off so you can stay and edit.
 - **Double** repeats what is there into the next steps and doubles the length, for the whole pattern or just the selected track, so you can vary the second half. It stops at 64 steps.
 - Rotate all, swing, eight pattern slots with copy and paste, and four starting patterns.
 - Space starts and stops.

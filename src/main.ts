@@ -43,6 +43,14 @@ let project = load();
 let clipboard: Pattern | undefined;
 let selected = 0; // track shown in the track bar
 let drawLevel: Level = 2;
+const PAGE = 16; // steps on screen at once
+let page = 0;
+let follow = true; // keep the playing page on screen
+
+const longest = () => Math.max(...pattern().tracks.map((t) => t.length));
+const pageCount = () => Math.ceil(longest() / PAGE);
+/** The page the playhead is on, judged by the longest track. */
+const playPage = () => (shownStep < 0 ? -1 : Math.floor((shownStep % longest()) / PAGE));
 
 const pattern = () => project.patterns[project.current];
 
@@ -111,6 +119,10 @@ function audition(voice: number, level: Level) {
 
 function showPlayhead() {
   document.querySelectorAll('.cell.ph').forEach((c) => c.classList.remove('ph'));
+  const playing = playPage();
+  document.querySelectorAll<HTMLElement>('#pages button').forEach((b) => {
+    b.classList.toggle('playing', Number(b.dataset.page) === playing);
+  });
   if (shownStep < 0) return;
   pattern().tracks.forEach((t, i) => {
     document.querySelector(`.cell[data-t="${i}"][data-s="${shownStep % t.length}"]`)?.classList.add('ph');
@@ -124,7 +136,13 @@ function frame() {
       shownStep = playhead.shift()!.step;
       changed = true;
     }
-    if (changed) showPlayhead();
+    if (changed) {
+      // don't turn the page under a finger that is drawing
+      if (follow && !paint && playPage() !== page) {
+        page = playPage();
+        render();
+      } else showPlayhead();
+    }
   }
   requestAnimationFrame(frame);
 }
@@ -135,11 +153,14 @@ const grid = $('grid');
 
 function render() {
   const p = pattern();
-  const longest = Math.max(...p.tracks.map((t) => t.length));
-  grid.style.setProperty('--n', String(longest));
+  const pages = pageCount();
+  page = clamp(page, 0, pages - 1);
+  const first = page * PAGE;
   grid.innerHTML = p.tracks
     .map((t, i) => {
-      const cells = Array.from({ length: t.length }, (_, s) => {
+      const shown = clamp(t.length - first, 0, PAGE);
+      const cells = Array.from({ length: shown }, (_, k) => {
+        const s = first + k;
         const alt = Math.floor(s / 4) % 2 ? ' alt' : '';
         return `<div class="cell l${t.steps[s]}${alt}" data-t="${i}" data-s="${s}"></div>`;
       }).join('');
@@ -174,7 +195,11 @@ function render() {
   $<HTMLInputElement>('bpm').value = String(project.bpm);
   $<HTMLInputElement>('swing').value = String(project.swing);
   $('swingOut').textContent = `${Math.round(project.swing * 100)}%`;
-  $<HTMLInputElement>('allLen').value = String(longest);
+  $<HTMLInputElement>('allLen').value = String(longest());
+  $('pages').innerHTML = [0, 1, 2, 3]
+    .map((i) => `<button data-page="${i}" class="${i === page ? 'on' : ''}"${i < pages ? '' : ' disabled'}>${i + 1}</button>`)
+    .join('');
+  $('follow').classList.toggle('on', follow);
   $<HTMLInputElement>('midiCh').value = String(project.midi.channel);
   $<HTMLInputElement>('preview').checked = project.preview;
   showPlayhead();
@@ -334,7 +359,25 @@ $<HTMLInputElement>('allLen').addEventListener('change', (e) => {
 });
 $('rotAllL').addEventListener('click', () => editAll((t) => rotate(t, -1)));
 $('rotAllR').addEventListener('click', () => editAll((t) => rotate(t, 1)));
-$('doubleAll').addEventListener('click', () => editAll(doubleTrack));
+$('doubleAll').addEventListener('click', () => {
+  const before = pageCount();
+  pattern().tracks = pattern().tracks.map(doubleTrack);
+  if (pageCount() > before) page = before; // show the new copy
+  commit();
+});
+
+$('pages').addEventListener('click', (e) => {
+  const p = (e.target as HTMLElement).dataset.page;
+  if (p === undefined) return;
+  page = Number(p);
+  follow = false; // choosing a page by hand means staying on it
+  render();
+});
+$('follow').addEventListener('click', () => {
+  follow = !follow;
+  if (follow && playPage() >= 0) page = playPage();
+  render();
+});
 $('clearAll').addEventListener('click', () => {
   project.patterns[project.current] = emptyPattern();
   commit();

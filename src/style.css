@@ -121,6 +121,10 @@ output {
   color: var(--dim);
 }
 
+#pages button.playing:not(.on) {
+  border-color: var(--play);
+  color: var(--play);
+}
 #slots button {
   padding: 6px 0;
 }
@@ -163,8 +167,8 @@ output {
 .cells {
   flex: 1;
   display: grid;
-  /* every row uses the longest track's column count, so steps line up */
-  grid-template-columns: repeat(var(--n), minmax(30px, 1fr));
+  /* one page of 16 steps; a row whose track ends earlier leaves the rest blank */
+  grid-template-columns: repeat(16, minmax(30px, 1fr));
   gap: 4px;
   margin-left: 6px;
   touch-action: none; /* a drag draws instead of scrolling */
