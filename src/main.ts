@@ -292,6 +292,7 @@ function render() {
     .map((i) => `<button data-page="${i}" class="${i === page ? 'on' : ''}"${i < pages ? '' : ' disabled'}>${i + 1}</button>`)
     .join('');
   $('follow').classList.toggle('on', follow);
+  $<HTMLButtonElement>('pagesL').disabled = $<HTMLButtonElement>('pagesR').disabled = pages < 2;
   $<HTMLInputElement>('midiCh').value = String(project.midi.channel);
   $<HTMLInputElement>('preview').checked = project.preview;
   showPlayhead();
@@ -606,6 +607,16 @@ $('doubleAll').addEventListener('click', () => {
   if (pageCount() > before) page = before; // show the new copy
   commit();
 });
+
+// Move whole pages round the pattern. Tracks of one page or less have nothing to move.
+function rotatePages(by: number) {
+  const pages = pageCount();
+  if (pages < 2) return;
+  page = (page + by + pages) % pages; // keep looking at the same material
+  editOwn((t) => (t.length > PAGE ? rotate(t, by * PAGE) : t));
+}
+$('pagesL').addEventListener('click', () => rotatePages(-1));
+$('pagesR').addEventListener('click', () => rotatePages(1));
 
 $('pages').addEventListener('click', (e) => {
   const p = (e.target as HTMLElement).dataset.page;
