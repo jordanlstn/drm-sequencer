@@ -1,6 +1,5 @@
 import './style.css';
 import {
-  MAX_STEPS,
   PATTERN_SLOTS,
   TEMPLATES,
   VELOCITY,
@@ -40,6 +39,8 @@ function load(): Project {
 
 let project = load();
 let clipboard: Pattern | undefined;
+let selected = 0; // track shown in the track bar
+let drawLevel: Level = 2;
 
 const pattern = () => project.patterns[project.current];
 
@@ -132,23 +133,32 @@ const grid = $('grid');
 
 function render() {
   const p = pattern();
+  const longest = Math.max(...p.tracks.map((t) => t.length));
+  grid.style.setProperty('--n', String(longest));
   grid.innerHTML = p.tracks
     .map((t, i) => {
-      const cells = Array.from(
-        { length: t.length },
-        (_, s) => `<div class="cell l${t.steps[s]}" data-t="${i}" data-s="${s}"></div>`,
-      ).join('');
-      return `<div class="row${t.mute ? ' muted-row' : ''}">
-        <button class="name${t.mute ? ' muted' : ''}" data-act="mute" data-t="${i}" title="Mute">${VOICES[i].name}</button>
+      const cells = Array.from({ length: t.length }, (_, s) => {
+        const alt = Math.floor(s / 4) % 2 ? ' alt' : '';
+        return `<div class="cell l${t.steps[s]}${alt}" data-t="${i}" data-s="${s}"></div>`;
+      }).join('');
+      return `<div class="row${t.mute ? ' muted-row' : ''}${i === selected ? ' selected' : ''}">
+        <button class="name" data-act="select" data-t="${i}">${VOICES[i].name}</button>
+        <button class="mini${t.mute ? ' on' : ''}" data-act="mute" data-t="${i}" title="Mute">M</button>
         <button class="mini" data-act="rotL" data-t="${i}" title="Rotate one step earlier">◀</button>
         <button class="mini" data-act="rotR" data-t="${i}" title="Rotate one step later">▶</button>
-        <span class="lbl">hits</span><input type="number" min="0" max="${t.length}" value="${hitCount(t)}" data-act="hits" data-t="${i}" title="Spread this many hits evenly" />
-        <span class="lbl">len</span><input type="number" min="1" max="${MAX_STEPS}" value="${t.length}" data-act="len" data-t="${i}" title="Track length in steps" />
-        <button class="mini" data-act="clear" data-t="${i}" title="Clear track">×</button>
         <div class="cells">${cells}</div>
       </div>`;
     })
     .join('');
+
+  const sel = p.tracks[selected];
+  $('trackName').textContent = VOICES[selected].name;
+  $<HTMLInputElement>('hits').value = String(hitCount(sel));
+  $<HTMLInputElement>('hits').max = String(sel.length);
+  $<HTMLInputElement>('len').value = String(sel.length);
+  document.querySelectorAll<HTMLElement>('#draw button').forEach((b) => {
+    b.classList.toggle('on', Number(b.dataset.level) === drawLevel);
+  });
 
   $('slots').innerHTML = project.patterns
     .map((pat, i) => {
@@ -160,14 +170,15 @@ function render() {
   $<HTMLInputElement>('bpm').value = String(project.bpm);
   $<HTMLInputElement>('swing').value = String(project.swing);
   $('swingOut').textContent = `${Math.round(project.swing * 100)}%`;
-  $<HTMLInputElement>('allLen').value = String(Math.max(...p.tracks.map((t) => t.length)));
+  $<HTMLInputElement>('allLen').value = String(longest);
   $<HTMLInputElement>('midiCh').value = String(project.midi.channel);
   $<HTMLInputElement>('preview').checked = project.preview;
   showPlayhead();
 }
 
-// drawing: the first cell touched decides whether the drag adds or removes hits
-let paint: Level | undefined;
+// Drawing. The first step touched decides whether the stroke adds or removes
+// hits, and a stroke stays on the track it started on.
+let paint: { track: number; level: Level } | undefined;
 
 function setStep(t: number, s: number, level: Level) {
   const track = pattern().tracks[t];
@@ -183,47 +194,85 @@ grid.addEventListener('pointerdown', (e) => {
   const t = Number(cell.dataset.t);
   const s = Number(cell.dataset.s);
   const now = pattern().tracks[t].steps[s];
+  selected = t;
   if (e.shiftKey || e.button === 2) {
+    // mouse shortcut: cycle the level of one step
     const next = (now === 0 ? 2 : now === 2 ? 3 : now === 3 ? 1 : 2) as Level;
     setStep(t, s, next);
     audition(t, next);
     return;
   }
-  paint = now ? 0 : 2;
-  setStep(t, s, paint);
-  audition(t, paint);
+  paint = { track: t, level: now === drawLevel ? 0 : drawLevel };
+  try {
+    // keep receiving moves on the grid: the cell itself is replaced on every edit
+    grid.setPointerCapture(e.pointerId);
+  } catch {
+    /* pointer already gone */
+  }
+  if (now === paint.level) render();
+  else setStep(t, s, paint.level);
+  audition(t, paint.level);
 });
 
-grid.addEventListener('pointerover', (e) => {
-  if (paint === undefined || !(e.buttons & 1)) return;
-  const cell = (e.target as HTMLElement).closest<HTMLElement>('.cell');
-  if (cell) setStep(Number(cell.dataset.t), Number(cell.dataset.s), paint);
+grid.addEventListener('pointermove', (e) => {
+  if (!paint) return;
+  const cell = (document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null)?.closest<HTMLElement>('.cell');
+  if (cell && Number(cell.dataset.t) === paint.track) setStep(paint.track, Number(cell.dataset.s), paint.level);
 });
 
-window.addEventListener('pointerup', () => (paint = undefined));
+const endPaint = () => (paint = undefined);
+window.addEventListener('pointerup', endPaint);
+window.addEventListener('pointercancel', endPaint);
 grid.addEventListener('contextmenu', (e) => e.preventDefault());
 
 grid.addEventListener('click', (e) => {
   const el = (e.target as HTMLElement).closest<HTMLElement>('button[data-act]');
   if (!el) return;
   const t = Number(el.dataset.t);
+  selected = t;
   switch (el.dataset.act) {
+    case 'select':
+      return render();
     case 'mute':
       return editTrack(t, (tr) => ({ ...tr, mute: !tr.mute }));
     case 'rotL':
       return editTrack(t, (tr) => rotate(tr, -1));
     case 'rotR':
       return editTrack(t, (tr) => rotate(tr, 1));
-    case 'clear':
-      return editTrack(t, clearTrack);
   }
 });
 
-grid.addEventListener('change', (e) => {
-  const el = e.target as HTMLInputElement;
-  const t = Number(el.dataset.t);
-  if (el.dataset.act === 'hits') editTrack(t, (tr) => applyEuclid(tr, Number(el.value)));
-  if (el.dataset.act === 'len') editTrack(t, (tr) => setLength(tr, Number(el.value)));
+// ---- selected track bar ----------------------------------------------------
+
+$<HTMLInputElement>('hits').addEventListener('change', (e) => {
+  editTrack(selected, (tr) => applyEuclid(tr, Number((e.target as HTMLInputElement).value)));
+});
+$<HTMLInputElement>('len').addEventListener('change', (e) => {
+  editTrack(selected, (tr) => setLength(tr, Number((e.target as HTMLInputElement).value)));
+});
+$('clearTrack').addEventListener('click', () => editTrack(selected, clearTrack));
+
+$('draw').addEventListener('click', (e) => {
+  const level = (e.target as HTMLElement).dataset.level;
+  if (!level) return;
+  drawLevel = Number(level) as Level;
+  render();
+});
+
+// − / + buttons next to a number box, so nothing needs the on-screen keyboard
+document.addEventListener('click', (e) => {
+  const btn = (e.target as HTMLElement).closest<HTMLElement>('button[data-step]');
+  if (!btn) return;
+  const input = $<HTMLInputElement>(btn.dataset.target!);
+  const lo = input.min === '' ? -Infinity : Number(input.min);
+  const hi = input.max === '' ? Infinity : Number(input.max);
+  input.value = String(clamp(Number(input.value) + Number(btn.dataset.step), lo, hi));
+  input.dispatchEvent(new Event('change', { bubbles: true }));
+});
+
+$('fullscreen').addEventListener('click', () => {
+  if (document.fullscreenElement) void document.exitFullscreen();
+  else void document.documentElement.requestFullscreen();
 });
 
 // ---- transport and pattern controls ----------------------------------------

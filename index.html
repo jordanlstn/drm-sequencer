@@ -9,30 +9,63 @@
     <header>
       <h1>DRM<span>seq</span></h1>
       <button id="play" class="primary" title="Space">Play</button>
-      <label>BPM <input id="bpm" type="number" min="40" max="300" step="1" /></label>
+      <div class="group">
+        <span>BPM</span>
+        <button data-step="-1" data-target="bpm">−</button>
+        <input id="bpm" type="number" min="40" max="300" step="1" />
+        <button data-step="1" data-target="bpm">+</button>
+      </div>
       <label>Swing <input id="swing" type="range" min="0" max="0.6" step="0.01" /><output id="swingOut"></output></label>
       <div class="group" id="slots" aria-label="Pattern"></div>
       <div class="group">
         <button id="copy" title="Copy this pattern">Copy</button>
         <button id="paste" title="Paste over this pattern">Paste</button>
       </div>
+      <button id="fullscreen" class="right">Full screen</button>
     </header>
 
     <section class="bar">
       <label>Start from
         <select id="template"><option value="">…</option></select>
       </label>
-      <label>All lengths <input id="allLen" type="number" min="1" max="64" /></label>
+      <div class="group" id="draw">
+        <span>Draw</span>
+        <button data-level="1">Ghost</button>
+        <button data-level="2">Normal</button>
+        <button data-level="3">Accent</button>
+      </div>
       <div class="group">
         <span>Rotate all</span>
         <button id="rotAllL" title="Rotate every track one step earlier">◀</button>
         <button id="rotAllR" title="Rotate every track one step later">▶</button>
       </div>
       <button id="clearAll">Clear pattern</button>
-      <span class="hint">Click or drag to draw · Shift-click or right-click a hit to change ghost / normal / accent</span>
     </section>
 
     <main id="grid"></main>
+
+    <section class="bar" id="trackBar">
+      <strong id="trackName"></strong>
+      <div class="group">
+        <span>Hits</span>
+        <button data-step="-1" data-target="hits">−</button>
+        <input id="hits" type="number" min="0" title="Spread this many hits evenly" />
+        <button data-step="1" data-target="hits">+</button>
+      </div>
+      <div class="group">
+        <span>Length</span>
+        <button data-step="-1" data-target="len">−</button>
+        <input id="len" type="number" min="1" max="64" />
+        <button data-step="1" data-target="len">+</button>
+      </div>
+      <button id="clearTrack">Clear track</button>
+      <div class="group right">
+        <span>All lengths</span>
+        <button data-step="-1" data-target="allLen">−</button>
+        <input id="allLen" type="number" min="1" max="64" />
+        <button data-step="1" data-target="allLen">+</button>
+      </div>
+    </section>
 
     <details id="io">
       <summary>MIDI and files</summary>

@@ -17,8 +17,9 @@ Open http://localhost:5173 in Chrome or Edge (Web MIDI is needed for the DRM1; F
 
 ## Using it
 
-- Click or drag across steps to draw or erase hits. Shift-click or right-click a hit to cycle normal, accent, ghost.
-- Per track: mute (click the name), rotate ◀ ▶, `hits` spreads that many hits evenly, `len` sets the track's own length (1 to 64) so tracks can loop against each other.
+- The layout is sized for a touch screen. Tap or drag along a track to draw hits at the level chosen under **Draw** (ghost, normal, accent). Tapping a hit that is already at that level removes it.
+- Per track: tap the name to select it, `M` mutes, ◀ ▶ rotate.
+- The bar under the grid edits the selected track: `Hits` spreads that many hits evenly, `Length` sets the track's own length (1 to 64) so tracks can loop against each other.
 - Rotate all, swing, eight pattern slots with copy and paste, and four starting patterns.
 - Space starts and stops.
 - Under **MIDI and files**: pick the MIDI output and channel, set the note each DRM1 instrument listens to, turn the built-in sounds off, and save or open a project as JSON.
