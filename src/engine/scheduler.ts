@@ -53,7 +53,7 @@ export class Scheduler {
       const pattern = p.patterns[p.current];
       pattern.tracks.forEach((track, voice) => {
         if (track.mute) return;
-        const level = played(track, effectiveDensity(pattern, track))[this.stepIndex % track.length];
+        const level = played(track, effectiveDensity(pattern, track), voice)[this.stepIndex % track.length];
         if (level) this.hooks.trig(voice, VELOCITY[level], time);
       });
       this.stepIndex++;

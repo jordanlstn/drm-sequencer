@@ -21,7 +21,7 @@ Open http://localhost:5173 in Chrome or Edge (Web MIDI is needed for the DRM1; F
 - Per track: tap the name to select it, `M` mutes, ◀ ▶ rotate.
 - The bar under the grid edits the selected track: `Hits` spreads that many hits evenly, `Length` sets the track's own length (1 to 64) so tracks can loop against each other.
 - The grid shows 16 steps at a time. Longer patterns get pages (up to four). **Follow** keeps the playing page on screen; picking a page yourself turns Follow off so you can stay and edit.
-- **Density** sliders, one per track and a master: left of centre thins what plays (ghosts drop out first, accents last), right of centre adds ghost hits next to existing ones. The written pattern is never changed. Held-back hits show as outlines and added ones as dashed steps. **As written** puts everything back to centre.
+- **Density** sliders, one per track and a master: left of centre thins what plays (ghosts drop out first, accents last), right of centre adds ghost hits where that drum tends to want them (kick on off-beats, snare around the backbeat, hats towards 16ths), keeping clear of existing hits so it doesn't turn into rolls. The written pattern is never changed. Held-back hits show as outlines and added ones as dashed steps. **As written** puts everything back to centre.
 - **Double** repeats what is there into the next steps and doubles the length, for the whole pattern or just the selected track, so you can vary the second half. It stops at 64 steps.
 - Patterns are named and chosen from the **Pattern** dropdown. **Save as** keeps a copy under a new name, **New** adds an empty one, plus **Rename** and **Delete**.
 - Rotate all, swing, and four starting patterns.

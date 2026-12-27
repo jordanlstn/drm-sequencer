@@ -87,10 +87,21 @@ describe('played (density)', () => {
     expect([...at(2)].filter((c) => c !== '0').length).toBe(9 + 4);
   });
 
-  it('adds next to existing hits first, and never to an empty track', () => {
+  it('adds kick ghosts on off-beats, away from the written hits', () => {
     const kick = { ...emptyTrack(16), steps: parseRow('x...x...x...x...') };
-    expect(played(kick, 1.7).join('')).toMatch(/^2001200120012001$/);
-    expect(played(emptyTrack(), 2).every((v) => v === 0)).toBe(true);
+    expect(played(kick, 2, 0).join('')).toBe('2000201020102010');
+    expect(played(kick, 1.4, 0).join('')).toBe('2000200020102000');
+  });
+
+  it('fills closed hats towards 16ths but keeps open hats sparse', () => {
+    const hat = { ...emptyTrack(16), steps: parseRow('..x...x...x...x.') };
+    const count = (voice: number) => played(hat, 2, voice).filter(Boolean).length;
+    expect(count(5)).toBe(4 + 7);
+    expect(count(6)).toBe(4 + 3);
+  });
+
+  it('never adds to an empty track', () => {
+    for (let v = -1; v < VOICES.length; v++) expect(played(emptyTrack(), 2, v).every((x) => x === 0)).toBe(true);
   });
 
   it('leaves the written steps untouched', () => {

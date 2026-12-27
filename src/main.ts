@@ -156,7 +156,7 @@ let patternSig = '';
 /** One page of a track's steps, marking what density is holding back or adding. */
 function cellsHtml(t: Track, i: number): string {
   const first = page * PAGE;
-  const live = played(t, effectiveDensity(pattern(), t));
+  const live = played(t, effectiveDensity(pattern(), t), i);
   const shown = clamp(t.length - first, 0, PAGE);
   return Array.from({ length: shown }, (_, k) => {
     const s = first + k;
