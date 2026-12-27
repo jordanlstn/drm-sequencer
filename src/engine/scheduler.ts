@@ -1,0 +1,62 @@
+import { VELOCITY, type Project } from '../core/pattern';
+
+const LOOKAHEAD = 0.12; // seconds scheduled ahead of the audio clock
+const TICK_MS = 25;
+
+export interface SchedulerHooks {
+  project: () => Project;
+  /** A voice fires. `time` is on the AudioContext clock. */
+  trig: (voice: number, velocity: number, time: number) => void;
+  /** A step starts, whether or not anything fires on it. */
+  step: (step: number, time: number) => void;
+}
+
+/**
+ * Looks a short way ahead on the audio clock and hands out exact trigger times.
+ * The tick comes from a worker so playback keeps going in a background tab.
+ */
+export class Scheduler {
+  private worker: Worker | undefined;
+  private nextTime = 0;
+  private stepIndex = 0;
+
+  constructor(
+    private ctx: AudioContext,
+    private hooks: SchedulerHooks,
+  ) {}
+
+  get playing() {
+    return !!this.worker;
+  }
+
+  start() {
+    if (this.worker) return;
+    this.stepIndex = 0;
+    this.nextTime = this.ctx.currentTime + 0.06;
+    const src = `setInterval(() => postMessage(0), ${TICK_MS})`;
+    this.worker = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
+    this.worker.onmessage = () => this.tick();
+    this.tick();
+  }
+
+  stop() {
+    this.worker?.terminate();
+    this.worker = undefined;
+  }
+
+  private tick() {
+    while (this.nextTime < this.ctx.currentTime + LOOKAHEAD) {
+      const p = this.hooks.project();
+      const stepDur = 60 / p.bpm / 4;
+      const time = this.nextTime + (this.stepIndex % 2 ? p.swing * stepDur : 0);
+      this.hooks.step(this.stepIndex, time);
+      p.patterns[p.current].tracks.forEach((track, voice) => {
+        if (track.mute) return;
+        const level = track.steps[this.stepIndex % track.length];
+        if (level) this.hooks.trig(voice, VELOCITY[level], time);
+      });
+      this.stepIndex++;
+      this.nextTime += stepDur;
+    }
+  }
+}

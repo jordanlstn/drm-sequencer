@@ -1,0 +1,200 @@
+:root {
+  --bg: #14161a;
+  --panel: #1d2026;
+  --line: #2c313a;
+  --text: #d8dce3;
+  --dim: #7f8794;
+  --hit: #e0a458;
+  --ghost: #6b5433;
+  --accent: #ffd9a0;
+  --play: #5fb3a1;
+  font-family: ui-sans-serif, system-ui, 'Segoe UI', sans-serif;
+  font-size: 13px;
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  padding: 14px 18px 40px;
+  background: var(--bg);
+  color: var(--text);
+}
+
+header,
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  margin-bottom: 12px;
+}
+
+h1 {
+  margin: 0 8px 0 0;
+  font-size: 18px;
+  letter-spacing: 0.08em;
+}
+h1 span {
+  color: var(--hit);
+  font-weight: 400;
+}
+
+label,
+.group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--dim);
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 4px 8px;
+}
+button {
+  cursor: pointer;
+}
+button:hover {
+  border-color: var(--dim);
+}
+button.primary {
+  min-width: 64px;
+  background: var(--play);
+  border-color: var(--play);
+  color: #0d1513;
+  font-weight: 600;
+}
+button.on {
+  background: var(--hit);
+  border-color: var(--hit);
+  color: #1b1408;
+}
+input[type='number'] {
+  width: 58px;
+}
+input[type='range'] {
+  padding: 0;
+  width: 90px;
+}
+input[type='checkbox'] {
+  accent-color: var(--hit);
+}
+output {
+  min-width: 34px;
+  color: var(--text);
+}
+.hint {
+  color: var(--dim);
+}
+
+#slots button {
+  width: 28px;
+  padding: 4px 0;
+}
+#slots button.used:not(.on) {
+  border-color: var(--ghost);
+  color: var(--accent);
+}
+
+#grid {
+  overflow-x: auto;
+  padding: 10px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  margin-bottom: 14px;
+  user-select: none;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 3px 0;
+  width: max-content;
+}
+.row .name {
+  width: 76px;
+  text-align: left;
+}
+.row .name.muted {
+  color: var(--dim);
+  text-decoration: line-through;
+}
+.row .mini {
+  padding: 4px 6px;
+}
+.row input[type='number'] {
+  width: 46px;
+  padding: 4px;
+}
+.row .lbl {
+  color: var(--dim);
+  font-size: 11px;
+}
+
+.cells {
+  display: flex;
+  gap: 3px;
+  margin-left: 8px;
+  touch-action: none;
+}
+.cell {
+  width: 26px;
+  height: 26px;
+  border-radius: 3px;
+  background: #262a32;
+  border: 1px solid var(--line);
+  flex: none;
+}
+.cell:nth-child(4n + 1) {
+  background: #2f343e;
+}
+.cell:nth-child(4n):not(:last-child) {
+  margin-right: 5px;
+}
+.cell.l1 {
+  background: var(--ghost);
+  border-color: var(--ghost);
+}
+.cell.l2 {
+  background: var(--hit);
+  border-color: var(--hit);
+}
+.cell.l3 {
+  background: var(--accent);
+  border-color: #fff;
+}
+.cell.ph {
+  outline: 2px solid var(--play);
+  outline-offset: 1px;
+}
+.muted-row .cell {
+  opacity: 0.4;
+}
+
+details {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 8px 12px;
+}
+details[open] summary {
+  margin-bottom: 12px;
+}
+summary {
+  cursor: pointer;
+  color: var(--dim);
+}
+#notes input {
+  width: 50px;
+}
