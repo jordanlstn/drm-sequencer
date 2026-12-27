@@ -226,6 +226,7 @@ function render() {
   $<HTMLInputElement>('diceS').value = String(sel.dice.s);
   $('lock').classList.toggle('on', sel.lock);
   $<HTMLButtonElement>('roll').disabled = sel.lock;
+  $<HTMLButtonElement>('rollTrackPage').disabled = sel.lock || page * PAGE >= sel.length;
   $<HTMLButtonElement>('rollAll').disabled = p.tracks.every((t) => t.lock);
   $<HTMLButtonElement>('rollPage').disabled = $<HTMLButtonElement>('rollAll').disabled;
   $<HTMLButtonElement>('undoRoll').disabled = !rollHistory.length;
@@ -405,6 +406,12 @@ function roll(change: () => void) {
 $('roll').addEventListener('click', () => {
   if (pattern().tracks[selected].lock) return;
   roll(() => (pattern().tracks[selected] = diceTrack(pattern().tracks[selected], selected, Math.random)));
+});
+$('rollTrackPage').addEventListener('click', () => {
+  const t = pattern().tracks[selected];
+  const from = page * PAGE;
+  if (t.lock || from >= t.length) return;
+  roll(() => (pattern().tracks[selected] = diceTrack(t, selected, Math.random, from, from + PAGE)));
 });
 $('rollAll').addEventListener('click', () => {
   roll(() => (pattern().tracks = pattern().tracks.map((t, i) => (t.lock ? t : diceTrack(t, i, Math.random)))));
