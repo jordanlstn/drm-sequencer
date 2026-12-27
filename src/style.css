@@ -108,6 +108,22 @@ input[type='range'] {
   width: 140px;
   accent-color: var(--hit);
 }
+/* density: the centre mark is "as written" */
+input.dens {
+  width: 150px;
+  background: linear-gradient(
+    to right,
+    transparent calc(50% - 1px),
+    var(--dim) calc(50% - 1px),
+    var(--dim) calc(50% + 1px),
+    transparent calc(50% + 1px)
+  );
+  border-radius: 0;
+}
+.row input.dens {
+  width: 90px;
+  border: 0;
+}
 input[type='checkbox'] {
   width: 22px;
   min-height: 22px;
@@ -175,7 +191,7 @@ dialog .bar {
   min-width: max-content;
 }
 .row .name {
-  width: 104px;
+  width: 92px;
   padding: 6px 10px;
   text-align: left;
 }
@@ -216,6 +232,17 @@ dialog .bar {
 .cell.l3 {
   background: var(--accent);
   border-color: #fff;
+}
+/* a written hit that density is holding back */
+.cell.cut {
+  background: transparent;
+  border: 2px solid var(--ghost);
+  opacity: 0.7;
+}
+/* a ghost hit that density has added */
+.cell.add {
+  background: #3a3122;
+  border: 2px dashed var(--hit);
 }
 .cell.ph {
   outline: 3px solid var(--play);

@@ -1,4 +1,4 @@
-import { VELOCITY, type Project } from '../core/pattern';
+import { VELOCITY, effectiveDensity, played, type Project } from '../core/pattern';
 
 const LOOKAHEAD = 0.12; // seconds scheduled ahead of the audio clock
 const TICK_MS = 25;
@@ -50,9 +50,10 @@ export class Scheduler {
       const stepDur = 60 / p.bpm / 4;
       const time = this.nextTime + (this.stepIndex % 2 ? p.swing * stepDur : 0);
       this.hooks.step(this.stepIndex, time);
-      p.patterns[p.current].tracks.forEach((track, voice) => {
+      const pattern = p.patterns[p.current];
+      pattern.tracks.forEach((track, voice) => {
         if (track.mute) return;
-        const level = track.steps[this.stepIndex % track.length];
+        const level = played(track, effectiveDensity(pattern, track))[this.stepIndex % track.length];
         if (level) this.hooks.trig(voice, VELOCITY[level], time);
       });
       this.stepIndex++;

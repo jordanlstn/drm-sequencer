@@ -25,10 +25,14 @@ export interface Track {
   steps: Level[];
   length: number;
   mute: boolean;
+  /** 0..2. 1 plays the track as written, lower thins it, higher adds ghost hits. */
+  density: number;
 }
 
 export interface Pattern {
   name: string;
+  /** Master density, 0..2. Shifts every track's density by (this - 1). */
+  density: number;
   tracks: Track[];
 }
 
@@ -45,11 +49,11 @@ export interface Project {
 export const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
 export function emptyTrack(length = 16): Track {
-  return { steps: new Array<Level>(MAX_STEPS).fill(0), length, mute: false };
+  return { steps: new Array<Level>(MAX_STEPS).fill(0), length, mute: false, density: 1 };
 }
 
 export function emptyPattern(name = 'Pattern 1', length = 16): Pattern {
-  return { name, tracks: VOICES.map(() => emptyTrack(length)) };
+  return { name, density: 1, tracks: VOICES.map(() => emptyTrack(length)) };
 }
 
 /** First unused "Pattern N" style name, counting up from `from`. */
@@ -114,6 +118,48 @@ export function clearTrack(track: Track): Track {
 
 export function hitCount(track: Track): number {
   return track.steps.slice(0, track.length).filter((s) => s > 0).length;
+}
+
+// ---- density ----------------------------------------------------------------
+
+const densityOr1 = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? clamp(v, 0, 2) : 1);
+
+/** How strong a step's position is in the bar: downbeat 5, down to odd 16ths 1. */
+const weight = (s: number) => (s % 16 === 0 ? 5 : s % 8 === 0 ? 4 : s % 4 === 0 ? 3 : s % 2 === 0 ? 2 : 1);
+/** A fixed 0..1 value per step, so ties break the same way every time. */
+const jitter = (s: number) => ((s * 2654435761) >>> 0) / 2 ** 32;
+
+export function effectiveDensity(pattern: Pattern, track: Track): number {
+  return clamp(track.density + pattern.density - 1, 0, 2);
+}
+
+/**
+ * What a track actually plays at a given density. The written steps are never changed.
+ * Below 1, hits drop out weakest first: ghosts before normal hits before accents,
+ * and off-beat positions before strong ones. Above 1, ghost hits are added in empty
+ * steps, next to existing hits first, up to half of the empty steps at 2.
+ * The order is fixed, so moving the slider back always gives the same result.
+ */
+export function played(track: Track, density: number): Level[] {
+  const n = track.length;
+  const out = track.steps.slice(0, n);
+  if (density === 1) return out;
+  const hits: number[] = [];
+  const empty: number[] = [];
+  out.forEach((level, i) => (level ? hits : empty).push(i));
+  if (!hits.length) return out;
+
+  if (density < 1) {
+    const rank = (i: number) => out[i] * 10 + weight(i) + jitter(i) * 0.9;
+    hits.sort((a, b) => rank(b) - rank(a));
+    hits.slice(Math.round(density * hits.length)).forEach((i) => (out[i] = 0));
+  } else {
+    const written = out.slice();
+    const rank = (i: number) => (written[(i + 1) % n] ? 2 : 0) + (written[(i - 1 + n) % n] ? 1 : 0) + jitter(i) * 0.9;
+    empty.sort((a, b) => rank(b) - rank(a));
+    empty.slice(0, Math.round((density - 1) * empty.length * 0.5)).forEach((i) => (out[i] = 1));
+  }
+  return out;
 }
 
 // ---- starting points -------------------------------------------------------
@@ -185,9 +231,10 @@ export function parseRow(row: string): Level[] {
 export function fromTemplate(t: Template): Pattern {
   return {
     name: t.name,
+    density: 1,
     tracks: VOICES.map((v) => {
       const row = t.rows[v.id];
-      return row ? { steps: parseRow(row), length: row.length, mute: false } : emptyTrack();
+      return row ? { steps: parseRow(row), length: row.length, mute: false, density: 1 } : emptyTrack();
     }),
   };
 }
@@ -202,13 +249,19 @@ export function normalizeProject(raw: unknown): Project {
   let patterns: Pattern[] = src.map((pat, p) => ({
     name:
       typeof pat?.name === 'string' && pat.name.trim() ? pat.name.trim().slice(0, NAME_MAX) : `Pattern ${p + 1}`,
+    density: densityOr1(pat?.density),
     tracks: VOICES.map((_, t) => {
       const tr = pat?.tracks?.[t];
       const steps = new Array<Level>(MAX_STEPS).fill(0);
       if (Array.isArray(tr?.steps)) {
         tr.steps.slice(0, MAX_STEPS).forEach((s, i) => (steps[i] = clamp(Number(s) | 0, 0, 3) as Level));
       }
-      return { steps, length: clamp(Number(tr?.length) || 16, 1, MAX_STEPS), mute: !!tr?.mute };
+      return {
+        steps,
+        length: clamp(Number(tr?.length) || 16, 1, MAX_STEPS),
+        mute: !!tr?.mute,
+        density: densityOr1(tr?.density),
+      };
     }),
   }));
   let current = clamp(Number(r.current) | 0, 0, Math.max(0, patterns.length - 1));

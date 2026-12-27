@@ -14,6 +14,7 @@ import {
   hitCount,
   normalizeProject,
   parseRow,
+  played,
   rotate,
   setLength,
 } from './pattern';
@@ -56,6 +57,47 @@ describe('doubleTrack', () => {
     const t = { ...emptyTrack(33), steps: parseRow('x'.repeat(33)) };
     expect(doubleTrack(t)).toBe(t);
     expect(doubleTrack(setLength(t, 32)).length).toBe(64);
+  });
+});
+
+describe('played (density)', () => {
+  const track = { ...emptyTrack(16), steps: parseRow('X.o.x.o.x.o.x.oo') };
+  const at = (d: number) => played(track, d).join('');
+
+  it('plays the track as written at 1 and nothing at 0', () => {
+    expect(at(1)).toBe(row(track));
+    expect(at(0)).toBe('0'.repeat(16));
+  });
+
+  it('drops ghosts first and the accent last when thinning', () => {
+    expect(at(0.45)).toBe('3000200020002000');
+    expect(at(0.1)).toBe('3000000000000000');
+  });
+
+  it('only ever removes hits below 1 and only ever adds ghosts above 1', () => {
+    let prev = at(0);
+    for (let d = 0.05; d <= 2.001; d += 0.05) {
+      const now = at(d);
+      [...now].forEach((c, i) => {
+        if (prev[i] !== '0') expect(c).toBe(prev[i]);
+        if (c !== '0' && row(track)[i] === '0') expect(c).toBe('1');
+      });
+      prev = now;
+    }
+    expect([...at(2)].filter((c) => c !== '0').length).toBe(9 + 4);
+  });
+
+  it('adds next to existing hits first, and never to an empty track', () => {
+    const kick = { ...emptyTrack(16), steps: parseRow('x...x...x...x...') };
+    expect(played(kick, 1.7).join('')).toMatch(/^2001200120012001$/);
+    expect(played(emptyTrack(), 2).every((v) => v === 0)).toBe(true);
+  });
+
+  it('leaves the written steps untouched', () => {
+    const before = track.steps.slice();
+    played(track, 0.3);
+    played(track, 1.8);
+    expect(track.steps).toEqual(before);
   });
 });
 

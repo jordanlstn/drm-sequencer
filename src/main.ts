@@ -9,11 +9,13 @@ import {
   clearTrack,
   defaultProject,
   doubleTrack,
+  effectiveDensity,
   emptyPattern,
   fromTemplate,
   hitCount,
   nextName,
   normalizeProject,
+  played,
   rotate,
   setLength,
   type Level,
@@ -151,25 +153,46 @@ const grid = $('grid');
 const patternSelect = $<HTMLSelectElement>('pattern');
 let patternSig = '';
 
+/** One page of a track's steps, marking what density is holding back or adding. */
+function cellsHtml(t: Track, i: number): string {
+  const first = page * PAGE;
+  const live = played(t, effectiveDensity(pattern(), t));
+  const shown = clamp(t.length - first, 0, PAGE);
+  return Array.from({ length: shown }, (_, k) => {
+    const s = first + k;
+    const alt = Math.floor(s / 4) % 2 ? ' alt' : '';
+    const mark = t.steps[s] && !live[s] ? ' cut' : !t.steps[s] && live[s] ? ' add' : '';
+    return `<div class="cell l${t.steps[s]}${alt}${mark}" data-t="${i}" data-s="${s}"></div>`;
+  }).join('');
+}
+
+/** Redraw only the steps, leaving a slider that is being dragged alone. */
+function refreshCells() {
+  grid.querySelectorAll<HTMLElement>('.cells').forEach((el) => {
+    const i = Number(el.dataset.row);
+    el.innerHTML = cellsHtml(pattern().tracks[i], i);
+  });
+  showPlayhead();
+}
+
+/** The slider's middle is "as written"; make it easy to land on. */
+const snapDensity = (v: number) => (Math.abs(v - 1) < 0.07 ? 1 : v);
+const save = () => localStorage.setItem(STORAGE_KEY, JSON.stringify(project));
+
 function render() {
   const p = pattern();
   const pages = pageCount();
   page = clamp(page, 0, pages - 1);
-  const first = page * PAGE;
   grid.innerHTML = p.tracks
     .map((t, i) => {
-      const shown = clamp(t.length - first, 0, PAGE);
-      const cells = Array.from({ length: shown }, (_, k) => {
-        const s = first + k;
-        const alt = Math.floor(s / 4) % 2 ? ' alt' : '';
-        return `<div class="cell l${t.steps[s]}${alt}" data-t="${i}" data-s="${s}"></div>`;
-      }).join('');
+      const cells = cellsHtml(t, i);
       return `<div class="row${t.mute ? ' muted-row' : ''}${i === selected ? ' selected' : ''}">
         <button class="name" data-act="select" data-t="${i}">${VOICES[i].name}</button>
         <button class="mini${t.mute ? ' on' : ''}" data-act="mute" data-t="${i}" title="Mute">M</button>
         <button class="mini" data-act="rotL" data-t="${i}" title="Rotate one step earlier">◀</button>
         <button class="mini" data-act="rotR" data-t="${i}" title="Rotate one step later">▶</button>
-        <div class="cells">${cells}</div>
+        <input type="range" class="dens" min="0" max="2" step="0.02" value="${t.density}" data-act="density" data-t="${i}" title="Density: left thins, right adds ghost hits" />
+        <div class="cells" data-row="${i}">${cells}</div>
       </div>`;
     })
     .join('');
@@ -195,6 +218,7 @@ function render() {
     $<HTMLButtonElement>('deletePattern').disabled = project.patterns.length < 2;
   }
 
+  $<HTMLInputElement>('density').value = String(p.density);
   $<HTMLInputElement>('bpm').value = String(project.bpm);
   $<HTMLInputElement>('swing').value = String(project.swing);
   $('swingOut').textContent = `${Math.round(project.swing * 100)}%`;
@@ -272,6 +296,32 @@ grid.addEventListener('click', (e) => {
     case 'rotR':
       return editTrack(t, (tr) => rotate(tr, 1));
   }
+});
+
+grid.addEventListener('input', (e) => {
+  const el = e.target as HTMLInputElement;
+  if (el.dataset.act !== 'density') return;
+  pattern().tracks[Number(el.dataset.t)].density = snapDensity(Number(el.value));
+  save();
+  refreshCells();
+});
+// let go near the middle and the slider settles on it
+grid.addEventListener('change', (e) => {
+  const el = e.target as HTMLInputElement;
+  if (el.dataset.act === 'density') el.value = String(pattern().tracks[Number(el.dataset.t)].density);
+});
+
+$<HTMLInputElement>('density').addEventListener('input', (e) => {
+  pattern().density = snapDensity(Number((e.target as HTMLInputElement).value));
+  save();
+  refreshCells();
+});
+$<HTMLInputElement>('density').addEventListener('change', (e) => {
+  (e.target as HTMLInputElement).value = String(pattern().density);
+});
+$('densityReset').addEventListener('click', () => {
+  pattern().density = 1;
+  editAll((t) => ({ ...t, density: 1 }));
 });
 
 // ---- selected track bar ----------------------------------------------------
