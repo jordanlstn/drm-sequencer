@@ -1,5 +1,6 @@
 import './style.css';
 import {
+  ECHO_MAX,
   MAX_STEPS,
   MODES,
   TEMPLATES,
@@ -219,6 +220,8 @@ function render() {
   $<HTMLInputElement>('hits').max = String(sel.length);
   $<HTMLInputElement>('len').value = String(sel.length);
   modeSelect.value = sel.mode;
+  $('echoGroup').hidden = sel.mode !== 'echo';
+  $<HTMLInputElement>('echoGap').value = String(sel.echo);
   duckSelect.value = String(sel.duck);
   [...duckSelect.options].forEach((o) => (o.disabled = Number(o.value) === selected));
   $<HTMLButtonElement>('unshuffle').disabled = sel.seed === 0;
@@ -364,6 +367,10 @@ $('draw').addEventListener('click', (e) => {
 
 modeSelect.addEventListener('change', () => {
   editTrack(selected, (tr) => ({ ...tr, mode: modeSelect.value as Mode }));
+});
+$<HTMLInputElement>('echoGap').addEventListener('change', (e) => {
+  const gap = clamp(Math.round(Number((e.target as HTMLInputElement).value)) || 3, 1, ECHO_MAX);
+  editTrack(selected, (tr) => ({ ...tr, echo: gap }));
 });
 duckSelect.addEventListener('change', () => {
   editTrack(selected, (tr) => ({ ...tr, duck: Number(duckSelect.value) }));

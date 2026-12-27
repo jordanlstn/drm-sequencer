@@ -23,7 +23,7 @@ Open http://localhost:5173 in Chrome or Edge (Web MIDI is needed for the DRM1; F
 - The grid shows 16 steps at a time. Longer patterns get pages (up to four). **Follow** keeps the playing page on screen; picking a page yourself turns Follow off so you can stay and edit.
 - **Density** sliders, one per track and a master: left of centre thins what plays (ghosts drop out first, accents last), right of centre adds ghost hits where that drum tends to want them (kick on off-beats, snare around the backbeat, hats towards 16ths), keeping clear of existing hits so it doesn't turn into rolls. The written pattern is never changed. Held-back hits show as outlines and added ones as dashed steps. **As written** puts everything back to centre.
 - Under the track bar, each track has its own density settings:
-  - **Right half adds**: ghost hits, echo (a quiet copy 3 steps later, then 6), rolls (hits fire two or three times in their step), accents (hits get louder, nothing is added), or nothing.
+  - **Right half adds**: ghost hits, echo (a quiet copy a set number of steps later, 1 to 8, then again at twice that), rolls (hits fire two or three times in their step), accents (hits get louder, nothing is added), or nothing.
   - **Steps aside for**: pick another drum, and this track stays silent on steps where that drum plays.
   - **Reshuffle** changes which hits are added and which drop out first; **Original** goes back to the standard placement.
 - **Double** repeats what is there into the next steps and doubles the length, for the whole pattern or just the selected track, so you can vary the second half. It stops at 64 steps.

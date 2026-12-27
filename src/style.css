@@ -55,6 +55,9 @@ label,
   gap: 6px;
   color: var(--dim);
 }
+[hidden] {
+  display: none !important;
+}
 .right {
   margin-left: auto;
 }

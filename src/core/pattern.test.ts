@@ -123,6 +123,13 @@ describe('density modes, reshuffle and ducking', () => {
     expect(played({ ...kick, mode: 'echo' }, 2, 0).join('')).toBe('2011201120112011');
   });
 
+  it('echo distance is adjustable', () => {
+    const one = { ...emptyTrack(16), steps: parseRow('x'), mode: 'echo' as const };
+    expect(played({ ...one, echo: 2 }, 2).join('')).toBe('2010100000000000');
+    expect(played({ ...one, echo: 5 }, 2).join('')).toBe('2000010000100000');
+    expect(played({ ...one, echo: 5 }, 1.5).join('')).toBe('2000010000000000');
+  });
+
   it('rolls repeat existing hits without adding steps', () => {
     const p = playTrack({ ...kick, mode: 'rolls' }, 2, 0);
     expect(p.levels.join('')).toBe(row(kick));

@@ -85,6 +85,13 @@
     <section class="bar" id="densityBar">
       <span class="hint">Density on this track</span>
       <label>Right half adds <select id="mode"></select></label>
+      <div class="group" id="echoGroup">
+        <span>Echo after</span>
+        <button data-step="-1" data-target="echoGap">−</button>
+        <input id="echoGap" type="number" min="1" max="8" title="Steps between a hit and its echo" />
+        <button data-step="1" data-target="echoGap">+</button>
+        <span>steps</span>
+      </div>
       <label>Steps aside for <select id="duck"></select></label>
       <button id="reshuffle" title="Change which hits are added and which drop out first">Reshuffle</button>
       <button id="unshuffle" title="Back to the standard placement">Original</button>

@@ -3,6 +3,7 @@
 
 export const MAX_STEPS = 64;
 export const NAME_MAX = 40;
+export const ECHO_MAX = 8;
 
 /** The DRM1's eight instruments, in panel order. Notes are defaults; the unit learns its own. */
 export const VOICES = [
@@ -38,6 +39,8 @@ export interface Track {
   /** 0..2. 1 plays the track as written, lower thins it, higher adds ghost hits. */
   density: number;
   mode: Mode;
+  /** Echo mode: steps between a hit and its first echo (the second is twice as far). */
+  echo: number;
   /** 0 is the standard placement; any other value reshuffles what density adds and drops. */
   seed: number;
   /** Index of a track this one steps aside for (silent on steps where that one plays), or -1. */
@@ -70,6 +73,7 @@ export function emptyTrack(length = 16): Track {
     mute: false,
     density: 1,
     mode: 'ghosts',
+    echo: 3,
     seed: 0,
     duck: -1,
   };
@@ -208,7 +212,7 @@ export interface TrackPlay {
  * Above 1, the track's mode decides:
  *  - ghosts: ghost hits in empty steps, placed by the drum's own preferences
  *    (`voice` is its index in VOICES)
- *  - echo: a ghost copy of each hit 3 steps later, then another 6 steps later
+ *  - echo: a ghost copy of each hit `track.echo` steps later, then another twice as far
  *  - rolls: hits late in the bar fire two or three times within their step
  *  - accents: hits are raised a level, strongest positions first
  *  - off: nothing
@@ -263,7 +267,7 @@ export function playTrack(track: Track, density: number, voice = -1): TrackPlay 
     }
     case 'echo': {
       const spots: number[] = [];
-      for (const gap of [3, 6]) {
+      for (const gap of [track.echo, track.echo * 2]) {
         for (const i of strongestFirst(hits, strength)) {
           const at = (i + gap) % n;
           if (!levels[at] && !spots.includes(at)) spots.push(at);
@@ -414,6 +418,7 @@ export function normalizeProject(raw: unknown): Project {
         mute: !!tr?.mute,
         density: densityOr1(tr?.density),
         mode: MODES.some((m) => m.id === tr?.mode) ? tr!.mode! : 'ghosts',
+        echo: clamp(Number(tr?.echo) | 0 || 3, 1, ECHO_MAX),
         seed: clamp(Number(tr?.seed) | 0, 0, 1e6),
         duck: Number.isInteger(tr?.duck) && tr!.duck! >= 0 && tr!.duck! < VOICES.length && tr!.duck !== t ? tr!.duck! : -1,
       };
