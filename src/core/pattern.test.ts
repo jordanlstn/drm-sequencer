@@ -6,6 +6,7 @@ import {
   applyEuclid,
   doubleTrack,
   defaultProject,
+  diceTrack,
   ducked,
   playPattern,
   playTrack,
@@ -170,6 +171,37 @@ describe('density modes, reshuffle and ducking', () => {
     p.tracks[0] = { ...kick, density: 0 };
     p.tracks[1] = { ...emptyTrack(16), steps: parseRow('x'), duck: 0 };
     expect(ducked(p, playPattern(p), 1, 0)).toBe(false);
+  });
+});
+
+describe('diceTrack', () => {
+  const half = () => 0.5;
+  const with_ = (q: number, e: number, s: number, length = 16) => ({ ...emptyTrack(length), dice: { q, e, s } });
+
+  it('puts hits on the note values whose chance beats the roll', () => {
+    expect(row(diceTrack(with_(1, 0, 0), 0, half))).toBe('3000200020002000');
+    expect(row(diceTrack(with_(0, 1, 0), 0, half))).toBe('0020002000200020');
+    expect(row(diceTrack(with_(0, 0, 1), 0, half))).toBe('0101010101010101');
+    expect(row(diceTrack(with_(0.9, 0.9, 0.9), 0, () => 0.95))).toBe('0'.repeat(16));
+  });
+
+  it('keeps snare and clap quarter hits mostly on beats 2 and 4', () => {
+    expect(row(diceTrack(with_(1, 0, 0), 4, half))).toBe('0000200000002000');
+    expect(row(diceTrack(with_(1, 0, 0), 7, half))).toBe('0000200000002000');
+  });
+
+  it('rolls the whole playing length and replaces what was there', () => {
+    const t = { ...with_(1, 0, 0, 24), steps: parseRow('xxxxxxxxxxxxxxxxxxxxxxxxxxxx') };
+    const r = diceTrack(t, 0, half);
+    expect(row(r)).toBe('300020002000200030002000');
+    expect(r.steps.slice(24, 28)).toEqual([2, 2, 2, 2]);
+    expect(r.dice).toEqual(t.dice);
+  });
+
+  it('gives each drum its own starting dice', () => {
+    const p = emptyPattern();
+    expect(p.tracks[0].dice.q).toBeGreaterThan(p.tracks[6].dice.q);
+    expect(p.tracks[0].dice).not.toBe(emptyPattern().tracks[0].dice);
   });
 });
 

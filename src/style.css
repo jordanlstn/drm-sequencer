@@ -198,6 +198,13 @@ dialog .bar {
   padding: 6px 10px;
   text-align: left;
 }
+/* a locked track keeps its hits when everything is rolled */
+.row.locked .name::after {
+  content: 'L';
+  float: right;
+  font-size: 11px;
+  color: var(--play);
+}
 .row.selected .name {
   border-color: var(--hit);
   color: var(--accent);

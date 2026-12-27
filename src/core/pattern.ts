@@ -45,6 +45,50 @@ export interface Track {
   seed: number;
   /** Index of a track this one steps aside for (silent on steps where that one plays), or -1. */
   duck: number;
+  /** Dice roll: how likely a hit is on quarter notes, off-beat 8ths and the 16ths between, 0..1 each. */
+  dice: Dice;
+  /** A locked track is left alone when every track is rolled. */
+  lock: boolean;
+}
+
+export interface Dice {
+  q: number;
+  e: number;
+  s: number;
+}
+
+/** Starting dice settings per drum, in VOICES order, so a first roll is usable. */
+const DICE_DEFAULTS: Dice[] = [
+  { q: 0.9, e: 0.15, s: 0.05 }, // kick
+  { q: 0.1, e: 0.2, s: 0.15 }, // drum 1
+  { q: 0.05, e: 0.2, s: 0.2 }, // drum 2
+  { q: 0.1, e: 0.35, s: 0.2 }, // multi
+  { q: 0.6, e: 0.15, s: 0.1 }, // snare
+  { q: 0.6, e: 0.8, s: 0.3 }, // hi-hat 1
+  { q: 0.05, e: 0.6, s: 0.05 }, // hi-hat 2
+  { q: 0.6, e: 0.05, s: 0.05 }, // clap
+];
+/** Per drum, how much each of the four beats counts: snare and clap lean on 2 and 4. */
+const BEAT_BIAS: Record<number, number[]> = { 4: [0.15, 1, 0.15, 1], 7: [0.1, 1, 0.1, 1] };
+
+/**
+ * Roll a new set of hits for a track from its dice settings. `rng` returns 0..1.
+ * Quarter-note hits are normal (accented on the bar line), off-beat 8ths normal, 16ths ghosts.
+ */
+export function diceTrack(track: Track, voice: number, rng: () => number): Track {
+  const steps = track.steps.slice();
+  const beats = BEAT_BIAS[voice] ?? [1, 1, 1, 1];
+  for (let i = 0; i < track.length; i++) {
+    const pos = i % 16;
+    const [chance, level]: [number, Level] =
+      pos % 4 === 0
+        ? [track.dice.q * beats[pos / 4], pos === 0 ? 3 : 2]
+        : pos % 2 === 0
+          ? [track.dice.e, 2]
+          : [track.dice.s, 1];
+    steps[i] = rng() < chance ? level : 0;
+  }
+  return { ...track, steps };
 }
 
 export interface Pattern {
@@ -66,7 +110,7 @@ export interface Project {
 
 export const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
-export function emptyTrack(length = 16): Track {
+export function emptyTrack(length = 16, voice = -1): Track {
   return {
     steps: new Array<Level>(MAX_STEPS).fill(0),
     length,
@@ -76,11 +120,13 @@ export function emptyTrack(length = 16): Track {
     echo: 3,
     seed: 0,
     duck: -1,
+    dice: { ...(DICE_DEFAULTS[voice] ?? { q: 0.5, e: 0.3, s: 0.1 }) },
+    lock: false,
   };
 }
 
 export function emptyPattern(name = 'Pattern 1', length = 16): Pattern {
-  return { name, density: 1, tracks: VOICES.map(() => emptyTrack(length)) };
+  return { name, density: 1, tracks: VOICES.map((_, i) => emptyTrack(length, i)) };
 }
 
 /** First unused "Pattern N" style name, counting up from `from`. */
@@ -149,6 +195,8 @@ export function hitCount(track: Track): number {
 
 // ---- density ----------------------------------------------------------------
 
+const chanceOr = (v: unknown, fallback: number) =>
+  typeof v === 'number' && Number.isFinite(v) ? clamp(v, 0, 1) : fallback;
 const densityOr1 = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? clamp(v, 0, 2) : 1);
 
 /** How strong a step's position is in the bar: downbeat 5, down to odd 16ths 1. */
@@ -388,9 +436,9 @@ export function fromTemplate(t: Template): Pattern {
   return {
     name: t.name,
     density: 1,
-    tracks: VOICES.map((v) => {
+    tracks: VOICES.map((v, i) => {
       const row = t.rows[v.id];
-      return row ? { ...emptyTrack(row.length), steps: parseRow(row) } : emptyTrack();
+      return row ? { ...emptyTrack(row.length, i), steps: parseRow(row) } : emptyTrack(16, i);
     }),
   };
 }
@@ -420,6 +468,12 @@ export function normalizeProject(raw: unknown): Project {
         mode: MODES.some((m) => m.id === tr?.mode) ? tr!.mode! : 'ghosts',
         echo: clamp(Number(tr?.echo) | 0 || 3, 1, ECHO_MAX),
         seed: clamp(Number(tr?.seed) | 0, 0, 1e6),
+        dice: {
+          q: chanceOr(tr?.dice?.q, DICE_DEFAULTS[t].q),
+          e: chanceOr(tr?.dice?.e, DICE_DEFAULTS[t].e),
+          s: chanceOr(tr?.dice?.s, DICE_DEFAULTS[t].s),
+        },
+        lock: !!tr?.lock,
         duck: Number.isInteger(tr?.duck) && tr!.duck! >= 0 && tr!.duck! < VOICES.length && tr!.duck !== t ? tr!.duck! : -1,
       };
     }),

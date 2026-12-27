@@ -10,6 +10,7 @@ import {
   clamp,
   clearTrack,
   defaultProject,
+  diceTrack,
   doubleTrack,
   ducked,
   emptyPattern,
@@ -22,6 +23,7 @@ import {
   setLength,
   type Level,
   type Mode,
+  type Pattern,
   type TrackPlay,
   type Project,
   type Track,
@@ -203,7 +205,7 @@ function render() {
   grid.innerHTML = p.tracks
     .map((t, i) => {
       const cells = cellsHtml(t, i, plays);
-      return `<div class="row${t.mute ? ' muted-row' : ''}${i === selected ? ' selected' : ''}">
+      return `<div class="row${t.mute ? ' muted-row' : ''}${i === selected ? ' selected' : ''}${t.lock ? ' locked' : ''}">
         <button class="name" data-act="select" data-t="${i}">${VOICES[i].name}</button>
         <button class="mini${t.mute ? ' on' : ''}" data-act="mute" data-t="${i}" title="Mute">M</button>
         <button class="mini" data-act="rotL" data-t="${i}" title="Rotate one step earlier">◀</button>
@@ -219,6 +221,13 @@ function render() {
   $<HTMLInputElement>('hits').value = String(hitCount(sel));
   $<HTMLInputElement>('hits').max = String(sel.length);
   $<HTMLInputElement>('len').value = String(sel.length);
+  $<HTMLInputElement>('diceQ').value = String(sel.dice.q);
+  $<HTMLInputElement>('diceE').value = String(sel.dice.e);
+  $<HTMLInputElement>('diceS').value = String(sel.dice.s);
+  $('lock').classList.toggle('on', sel.lock);
+  $<HTMLButtonElement>('roll').disabled = sel.lock;
+  $<HTMLButtonElement>('rollAll').disabled = p.tracks.every((t) => t.lock);
+  $<HTMLButtonElement>('undoRoll').disabled = !rollHistory.length;
   modeSelect.value = sel.mode;
   $('echoGroup').hidden = sel.mode !== 'echo';
   $<HTMLInputElement>('echoGap').value = String(sel.echo);
@@ -379,6 +388,44 @@ $('reshuffle').addEventListener('click', () => {
   editTrack(selected, (tr) => ({ ...tr, seed: 1 + Math.floor(Math.random() * 99999) }));
 });
 $('unshuffle').addEventListener('click', () => editTrack(selected, (tr) => ({ ...tr, seed: 0 })));
+
+// ---- dice ------------------------------------------------------------------
+
+// What each roll replaced, newest last, so a roll can be taken back.
+const rollHistory: { index: number; pattern: Pattern }[] = [];
+
+function roll(change: () => void) {
+  rollHistory.push({ index: project.current, pattern: structuredClone(pattern()) });
+  if (rollHistory.length > 30) rollHistory.shift();
+  change();
+  commit();
+}
+
+$('roll').addEventListener('click', () => {
+  if (pattern().tracks[selected].lock) return;
+  roll(() => (pattern().tracks[selected] = diceTrack(pattern().tracks[selected], selected, Math.random)));
+});
+$('rollAll').addEventListener('click', () => {
+  roll(() => (pattern().tracks = pattern().tracks.map((t, i) => (t.lock ? t : diceTrack(t, i, Math.random)))));
+});
+$('undoRoll').addEventListener('click', () => {
+  const last = rollHistory.pop();
+  if (!last) return;
+  // the pattern may have been deleted since; then there is nothing to put back
+  if (last.index < project.patterns.length) {
+    project.patterns[last.index] = last.pattern;
+    project.current = last.index;
+  }
+  commit();
+});
+$('lock').addEventListener('click', () => editTrack(selected, (tr) => ({ ...tr, lock: !tr.lock })));
+
+for (const [id, key] of [['diceQ', 'q'], ['diceE', 'e'], ['diceS', 's']] as const) {
+  $<HTMLInputElement>(id).addEventListener('input', (e) => {
+    pattern().tracks[selected].dice[key] = Number((e.target as HTMLInputElement).value);
+    save();
+  });
+}
 
 // − / + buttons next to a number box, so nothing needs the on-screen keyboard
 document.addEventListener('click', (e) => {
