@@ -88,6 +88,19 @@ export function setLength(track: Track, length: number): Track {
   return { ...track, length: clamp(Math.round(length) || 1, 1, MAX_STEPS) };
 }
 
+/**
+ * Repeat the playing part into the steps after it and double the length, so the
+ * track sounds the same but has a second copy to vary. A track too long to
+ * double within MAX_STEPS is returned unchanged.
+ */
+export function doubleTrack(track: Track): Track {
+  const n = track.length;
+  if (n * 2 > MAX_STEPS) return track;
+  const steps = track.steps.slice();
+  for (let i = 0; i < n; i++) steps[n + i] = track.steps[i];
+  return { ...track, steps, length: n * 2 };
+}
+
 export function clearTrack(track: Track): Track {
   return { ...track, steps: new Array<Level>(MAX_STEPS).fill(0) };
 }

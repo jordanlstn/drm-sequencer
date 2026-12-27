@@ -1,5 +1,6 @@
 import './style.css';
 import {
+  MAX_STEPS,
   PATTERN_SLOTS,
   TEMPLATES,
   VELOCITY,
@@ -8,6 +9,7 @@ import {
   clamp,
   clearTrack,
   defaultProject,
+  doubleTrack,
   emptyPattern,
   fromTemplate,
   hitCount,
@@ -156,6 +158,8 @@ function render() {
   $<HTMLInputElement>('hits').value = String(hitCount(sel));
   $<HTMLInputElement>('hits').max = String(sel.length);
   $<HTMLInputElement>('len').value = String(sel.length);
+  $<HTMLButtonElement>('doubleTrack').disabled = sel.length * 2 > MAX_STEPS;
+  $<HTMLButtonElement>('doubleAll').disabled = p.tracks.every((t) => t.length * 2 > MAX_STEPS);
   document.querySelectorAll<HTMLElement>('#draw button').forEach((b) => {
     b.classList.toggle('on', Number(b.dataset.level) === drawLevel);
   });
@@ -250,6 +254,7 @@ $<HTMLInputElement>('hits').addEventListener('change', (e) => {
 $<HTMLInputElement>('len').addEventListener('change', (e) => {
   editTrack(selected, (tr) => setLength(tr, Number((e.target as HTMLInputElement).value)));
 });
+$('doubleTrack').addEventListener('click', () => editTrack(selected, doubleTrack));
 $('clearTrack').addEventListener('click', () => editTrack(selected, clearTrack));
 
 $('draw').addEventListener('click', (e) => {
@@ -329,6 +334,7 @@ $<HTMLInputElement>('allLen').addEventListener('change', (e) => {
 });
 $('rotAllL').addEventListener('click', () => editAll((t) => rotate(t, -1)));
 $('rotAllR').addEventListener('click', () => editAll((t) => rotate(t, 1)));
+$('doubleAll').addEventListener('click', () => editAll(doubleTrack));
 $('clearAll').addEventListener('click', () => {
   project.patterns[project.current] = emptyPattern();
   commit();

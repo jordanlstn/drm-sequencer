@@ -77,6 +77,10 @@ button {
 button:active {
   border-color: var(--text);
 }
+button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
 button.primary {
   min-width: 96px;
   background: var(--play);

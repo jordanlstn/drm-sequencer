@@ -4,6 +4,7 @@ import {
   TEMPLATES,
   VOICES,
   applyEuclid,
+  doubleTrack,
   defaultProject,
   emptyTrack,
   euclid,
@@ -39,6 +40,20 @@ describe('rotate', () => {
     const r = rotate(t, 1);
     expect(row(r)).toBe('2300');
     expect(r.steps.slice(4)).toEqual(t.steps.slice(4));
+  });
+});
+
+describe('doubleTrack', () => {
+  it('copies the playing part into the next steps and doubles the length', () => {
+    const t = doubleTrack({ ...emptyTrack(6), steps: parseRow('X.o.x.xxxx') });
+    expect(t.length).toBe(12);
+    expect(row(t)).toBe('301020301020');
+  });
+
+  it('leaves a track alone when the copy would not fit', () => {
+    const t = { ...emptyTrack(33), steps: parseRow('x'.repeat(33)) };
+    expect(doubleTrack(t)).toBe(t);
+    expect(doubleTrack(setLength(t, 32)).length).toBe(64);
   });
 });
 
