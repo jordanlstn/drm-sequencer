@@ -227,6 +227,7 @@ function render() {
   $('lock').classList.toggle('on', sel.lock);
   $<HTMLButtonElement>('roll').disabled = sel.lock;
   $<HTMLButtonElement>('rollAll').disabled = p.tracks.every((t) => t.lock);
+  $<HTMLButtonElement>('rollPage').disabled = $<HTMLButtonElement>('rollAll').disabled;
   $<HTMLButtonElement>('undoRoll').disabled = !rollHistory.length;
   modeSelect.value = sel.mode;
   $('echoGroup').hidden = sel.mode !== 'echo';
@@ -407,6 +408,12 @@ $('roll').addEventListener('click', () => {
 });
 $('rollAll').addEventListener('click', () => {
   roll(() => (pattern().tracks = pattern().tracks.map((t, i) => (t.lock ? t : diceTrack(t, i, Math.random)))));
+});
+$('rollPage').addEventListener('click', () => {
+  const from = page * PAGE;
+  roll(() => {
+    pattern().tracks = pattern().tracks.map((t, i) => (t.lock ? t : diceTrack(t, i, Math.random, from, from + PAGE)));
+  });
 });
 $('undoRoll').addEventListener('click', () => {
   const last = rollHistory.pop();

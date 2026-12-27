@@ -198,6 +198,14 @@ describe('diceTrack', () => {
     expect(r.dice).toEqual(t.dice);
   });
 
+  it('can roll just one page and leave the rest', () => {
+    const t = { ...with_(1, 0, 0, 32), steps: parseRow('o'.repeat(32)) };
+    const r = diceTrack(t, 0, half, 16, 32);
+    expect(row(r)).toBe('1'.repeat(16) + '3000200020002000');
+    const short = { ...with_(1, 0, 0, 16), steps: parseRow('o'.repeat(16)) };
+    expect(diceTrack(short, 0, half, 16, 32)).toEqual(short);
+  });
+
   it('gives each drum its own starting dice', () => {
     const p = emptyPattern();
     expect(p.tracks[0].dice.q).toBeGreaterThan(p.tracks[6].dice.q);

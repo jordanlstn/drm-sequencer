@@ -73,12 +73,13 @@ const BEAT_BIAS: Record<number, number[]> = { 4: [0.15, 1, 0.15, 1], 7: [0.1, 1,
 
 /**
  * Roll a new set of hits for a track from its dice settings. `rng` returns 0..1.
+ * Only steps from `from` up to (not including) `to` are rolled; the rest are kept.
  * Quarter-note hits are normal (accented on the bar line), off-beat 8ths normal, 16ths ghosts.
  */
-export function diceTrack(track: Track, voice: number, rng: () => number): Track {
+export function diceTrack(track: Track, voice: number, rng: () => number, from = 0, to = MAX_STEPS): Track {
   const steps = track.steps.slice();
   const beats = BEAT_BIAS[voice] ?? [1, 1, 1, 1];
-  for (let i = 0; i < track.length; i++) {
+  for (let i = Math.max(0, from); i < Math.min(to, track.length); i++) {
     const pos = i % 16;
     const [chance, level]: [number, Level] =
       pos % 4 === 0
