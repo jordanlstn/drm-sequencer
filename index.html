@@ -65,6 +65,13 @@
 
     <section class="bar" id="trackBar">
       <strong id="trackName"></strong>
+      <label>Follows <select id="mother" title="Copy another drum's hits and stay linked to it"></select></label>
+      <div class="group" id="offsetGroup">
+        <span>Offset</span>
+        <button data-step="-1" data-target="motherOffset">−</button>
+        <input id="motherOffset" type="number" min="0" max="63" title="Steps later than the drum it follows" />
+        <button data-step="1" data-target="motherOffset">+</button>
+      </div>
       <div class="group">
         <span>Hits</span>
         <button data-step="-1" data-target="hits">−</button>

@@ -16,6 +16,9 @@ import {
   euclid,
   fromTemplate,
   hitCount,
+  leadsTo,
+  resolveTracks,
+  shiftTrack,
   normalizeProject,
   parseRow,
   played,
@@ -160,17 +163,72 @@ describe('density modes, reshuffle and ducking', () => {
     p.tracks[0] = kick;
     p.tracks[1] = { ...emptyTrack(16), steps: parseRow('xxxxxxxxxxxxxxxx'), duck: 0 };
     const plays = playPattern(p);
-    expect([0, 1, 4, 5].map((s) => ducked(p, plays, 1, s))).toEqual([true, false, true, false]);
-    expect(ducked(p, plays, 0, 0)).toBe(false);
+    expect([0, 1, 4, 5].map((s) => ducked(resolveTracks(p), plays, 1, s))).toEqual([true, false, true, false]);
+    expect(ducked(resolveTracks(p), plays, 0, 0)).toBe(false);
     p.tracks[0] = { ...kick, mute: true };
-    expect(ducked(p, playPattern(p), 1, 0)).toBe(false);
+    expect(ducked(resolveTracks(p), playPattern(p), 1, 0)).toBe(false);
   });
 
   it('ducking follows what density makes the other track play', () => {
     const p = emptyPattern();
     p.tracks[0] = { ...kick, density: 0 };
     p.tracks[1] = { ...emptyTrack(16), steps: parseRow('x'), duck: 0 };
-    expect(ducked(p, playPattern(p), 1, 0)).toBe(false);
+    expect(ducked(resolveTracks(p), playPattern(p), 1, 0)).toBe(false);
+  });
+});
+
+describe('mother patterns', () => {
+  const make = () => {
+    const p = emptyPattern();
+    p.tracks[0] = { ...p.tracks[0], steps: parseRow('X..x..x.'), length: 8 };
+    p.tracks[1] = { ...p.tracks[1], steps: parseRow('xxxxxxxxxxxxxxxx'), follow: 0, offset: 2, density: 1 };
+    return p;
+  };
+
+  it('a follower plays its mother, later by its offset, and keeps its own settings', () => {
+    const p = make();
+    p.tracks[1].mute = true;
+    const [kick, drum] = resolveTracks(p);
+    expect(row(kick)).toBe('30020020');
+    expect(row(drum)).toBe('20300200');
+    expect(drum.length).toBe(8);
+    expect(drum.mute).toBe(true);
+    expect(p.tracks[1].steps.slice(0, 4)).toEqual([2, 2, 2, 2]); // its own steps are untouched
+  });
+
+  it('changes with the mother and with density on top', () => {
+    const p = make();
+    p.tracks[0] = shiftTrack(p, 0, 1);
+    expect(row(resolveTracks(p)[1])).toBe('02030020');
+    p.tracks[1].density = 0;
+    expect(playPattern(p)[1].levels.every((v) => v === 0)).toBe(true);
+    expect(playPattern(p)[0].levels.some((v) => v > 0)).toBe(true);
+  });
+
+  it('shifting a follower moves its offset and wraps at the mother length', () => {
+    const p = make();
+    p.tracks[1] = shiftTrack(p, 1, -3);
+    expect(p.tracks[1].offset).toBe(7);
+    p.tracks[1] = shiftTrack(p, 1, 2);
+    expect(p.tracks[1].offset).toBe(1);
+  });
+
+  it('followers of followers work, and loops do not hang', () => {
+    const p = make();
+    p.tracks[2] = { ...p.tracks[2], follow: 1, offset: 1 };
+    expect(row(resolveTracks(p)[2])).toBe('02030020');
+    expect(leadsTo(p, 2, 0)).toBe(true);
+    expect(leadsTo(p, 0, 2)).toBe(false);
+    p.tracks[0] = { ...p.tracks[0], follow: 2 };
+    expect(resolveTracks(p)).toHaveLength(VOICES.length);
+  });
+
+  it('survives saving, and drops a track following itself', () => {
+    const p = defaultProject();
+    p.patterns[0].tracks[3] = { ...p.patterns[0].tracks[3], follow: 0, offset: 5 };
+    expect(normalizeProject(JSON.parse(JSON.stringify(p)))).toEqual(p);
+    p.patterns[0].tracks[3].follow = 3;
+    expect(normalizeProject(JSON.parse(JSON.stringify(p))).patterns[0].tracks[3].follow).toBe(-1);
   });
 });
 

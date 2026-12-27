@@ -198,6 +198,18 @@ dialog .bar {
   padding: 6px 10px;
   text-align: left;
 }
+/* a follower: its steps come from another drum and can't be drawn on */
+.row .name small {
+  display: block;
+  font-size: 10px;
+  color: var(--play);
+}
+.row.follower .cells {
+  opacity: 0.75;
+}
+.row.follower .cell {
+  border-radius: 14px;
+}
 /* a locked track keeps its hits when everything is rolled */
 .row.locked .name::after {
   content: 'L';

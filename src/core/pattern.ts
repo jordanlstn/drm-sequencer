@@ -45,6 +45,12 @@ export interface Track {
   seed: number;
   /** Index of a track this one steps aside for (silent on steps where that one plays), or -1. */
   duck: number;
+  /**
+   * Index of a "mother" track this one copies, or -1. A follower plays the mother's
+   * steps and length, `offset` steps later, and ignores its own steps.
+   */
+  follow: number;
+  offset: number;
   /** Dice roll: how likely a hit is on quarter notes, off-beat 8ths and the 16ths between, 0..1 each. */
   dice: Dice;
   /** A locked track is left alone when every track is rolled. */
@@ -123,6 +129,8 @@ export function emptyTrack(length = 16, voice = -1): Track {
     duck: -1,
     dice: { ...(DICE_DEFAULTS[voice] ?? { q: 0.5, e: 0.3, s: 0.1 }) },
     lock: false,
+    follow: -1,
+    offset: 0,
   };
 }
 
@@ -196,6 +204,9 @@ export function hitCount(track: Track): number {
 
 // ---- density ----------------------------------------------------------------
 
+/** A reference to another track, or -1 if it isn't a valid one. */
+const voiceOr = (v: unknown, self: number) =>
+  typeof v === 'number' && Number.isInteger(v) && v >= 0 && v < VOICES.length && v !== self ? v : -1;
 const chanceOr = (v: unknown, fallback: number) =>
   typeof v === 'number' && Number.isFinite(v) ? clamp(v, 0, 1) : fallback;
 const densityOr1 = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? clamp(v, 0, 2) : 1);
@@ -346,24 +357,61 @@ export function playTrack(track: Track, density: number, voice = -1): TrackPlay 
   return result;
 }
 
+// ---- mother patterns --------------------------------------------------------
+
+export const isFollower = (track: Track, index: number) => track.follow >= 0 && track.follow !== index;
+
+/**
+ * The tracks as they should be shown and played: each follower takes its mother's
+ * steps and length, shifted later by its offset. Everything else about a follower
+ * (mute, density, mode, ducking) stays its own. Followers of followers work; a loop
+ * of followers just stops resolving after a few hops.
+ */
+export function resolveTracks(pattern: Pattern): Track[] {
+  const resolve = (i: number, depth: number): Track => {
+    const t = pattern.tracks[i];
+    if (!isFollower(t, i) || !pattern.tracks[t.follow] || depth >= pattern.tracks.length) return t;
+    const mother = resolve(t.follow, depth + 1);
+    return { ...t, steps: rotate(mother, t.offset).steps, length: mother.length };
+  };
+  return pattern.tracks.map((_, i) => resolve(i, 0));
+}
+
+/** Whether following `from` would lead back to `target` (so linking them would make a loop). */
+export function leadsTo(pattern: Pattern, from: number, target: number): boolean {
+  for (let i = from, hops = 0; i >= 0 && hops <= pattern.tracks.length; i = pattern.tracks[i].follow, hops++) {
+    if (i === target) return true;
+  }
+  return false;
+}
+
+/** Move a track's hits by `by` steps: a follower changes its offset, any other track is rotated. */
+export function shiftTrack(pattern: Pattern, index: number, by: number): Track {
+  const t = pattern.tracks[index];
+  if (!isFollower(t, index)) return rotate(t, by);
+  const n = resolveTracks(pattern)[index].length;
+  return { ...t, offset: (((t.offset + by) % n) + n) % n };
+}
+
 /** Just the levels from playTrack. */
 export function played(track: Track, density: number, voice = -1): Level[] {
   return playTrack(track, density, voice).levels;
 }
 
 /** Every track of a pattern at its current density, before ducking. */
-export function playPattern(pattern: Pattern): TrackPlay[] {
-  return pattern.tracks.map((t, voice) => playTrack(t, effectiveDensity(pattern, t), voice));
+export function playPattern(pattern: Pattern, tracks = resolveTracks(pattern)): TrackPlay[] {
+  return tracks.map((t, voice) => playTrack(t, effectiveDensity(pattern, t), voice));
 }
 
 /**
  * Whether `voice` is silenced on a step because the track it steps aside for plays there.
- * `step` counts from the start of playback, so tracks of different lengths line up correctly.
+ * `tracks` are the resolved tracks. `step` counts from the start of playback, so tracks
+ * of different lengths line up correctly.
  */
-export function ducked(pattern: Pattern, plays: TrackPlay[], voice: number, step: number): boolean {
-  const d = pattern.tracks[voice].duck;
+export function ducked(tracks: Track[], plays: TrackPlay[], voice: number, step: number): boolean {
+  const d = tracks[voice].duck;
   if (d < 0 || d === voice) return false;
-  const by = pattern.tracks[d];
+  const by = tracks[d];
   return !by.mute && plays[d].levels[step % by.length] > 0;
 }
 
@@ -475,7 +523,9 @@ export function normalizeProject(raw: unknown): Project {
           s: chanceOr(tr?.dice?.s, DICE_DEFAULTS[t].s),
         },
         lock: !!tr?.lock,
-        duck: Number.isInteger(tr?.duck) && tr!.duck! >= 0 && tr!.duck! < VOICES.length && tr!.duck !== t ? tr!.duck! : -1,
+        follow: voiceOr(tr?.follow, t),
+        offset: clamp(Number(tr?.offset) | 0, 0, MAX_STEPS - 1),
+        duck: voiceOr(tr?.duck, t),
       };
     }),
   }));

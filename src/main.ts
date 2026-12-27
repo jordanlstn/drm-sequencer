@@ -16,11 +16,15 @@ import {
   emptyPattern,
   fromTemplate,
   hitCount,
+  isFollower,
+  leadsTo,
   nextName,
   normalizeProject,
   playPattern,
+  resolveTracks,
   rotate,
   setLength,
+  shiftTrack,
   type Level,
   type Mode,
   type Pattern,
@@ -53,7 +57,7 @@ const PAGE = 16; // steps on screen at once
 let page = 0;
 let follow = true; // keep the playing page on screen
 
-const longest = () => Math.max(...pattern().tracks.map((t) => t.length));
+const longest = () => Math.max(...resolveTracks(pattern()).map((t) => t.length));
 const pageCount = () => Math.ceil(longest() / PAGE);
 /** The page the playhead is on, judged by the longest track. */
 const playPage = () => (shownStep < 0 ? -1 : Math.floor((shownStep % longest()) / PAGE));
@@ -67,6 +71,12 @@ function commit() {
 
 function editTrack(index: number, fn: (t: Track) => Track) {
   pattern().tracks[index] = fn(pattern().tracks[index]);
+  commit();
+}
+
+/** Change every track that has steps of its own; followers just keep following. */
+function editOwn(fn: (t: Track, i: number) => Track) {
+  pattern().tracks = pattern().tracks.map((t, i) => (isFollower(t, i) ? t : fn(t, i)));
   commit();
 }
 
@@ -130,7 +140,7 @@ function showPlayhead() {
     b.classList.toggle('playing', Number(b.dataset.page) === playing);
   });
   if (shownStep < 0) return;
-  pattern().tracks.forEach((t, i) => {
+  resolveTracks(pattern()).forEach((t, i) => {
     document.querySelector(`.cell[data-t="${i}"][data-s="${shownStep % t.length}"]`)?.classList.add('ph');
   });
 }
@@ -160,19 +170,23 @@ const patternSelect = $<HTMLSelectElement>('pattern');
 let patternSig = '';
 const modeSelect = $<HTMLSelectElement>('mode');
 const duckSelect = $<HTMLSelectElement>('duck');
+const motherSelect = $<HTMLSelectElement>('mother');
+motherSelect.add(new Option('Nothing', '-1'));
+VOICES.forEach((v, i) => motherSelect.add(new Option(v.name, String(i))));
 MODES.forEach((m) => modeSelect.add(new Option(m.name, m.id)));
 duckSelect.add(new Option('Nothing', '-1'));
 VOICES.forEach((v, i) => duckSelect.add(new Option(v.name, String(i))));
 
 /** One page of a track's steps, marking what density and ducking change. */
-function cellsHtml(t: Track, i: number, plays: TrackPlay[]): string {
+function cellsHtml(tracks: Track[], i: number, plays: TrackPlay[]): string {
+  const t = tracks[i];
   const first = page * PAGE;
   const play = plays[i];
   const shown = clamp(t.length - first, 0, PAGE);
   return Array.from({ length: shown }, (_, k) => {
     const s = first + k;
     const wrote = t.steps[s];
-    const sounds = ducked(pattern(), plays, i, s) ? 0 : play.levels[s];
+    const sounds = ducked(tracks, plays, i, s) ? 0 : play.levels[s];
     let cls = `l${wrote}`;
     if (wrote && !sounds) cls += ' cut';
     else if (!wrote && sounds) cls += ' add';
@@ -185,10 +199,11 @@ function cellsHtml(t: Track, i: number, plays: TrackPlay[]): string {
 
 /** Redraw only the steps, leaving a slider that is being dragged alone. */
 function refreshCells() {
-  const plays = playPattern(pattern());
+  const tracks = resolveTracks(pattern());
+  const plays = playPattern(pattern(), tracks);
   grid.querySelectorAll<HTMLElement>('.cells').forEach((el) => {
     const i = Number(el.dataset.row);
-    el.innerHTML = cellsHtml(pattern().tracks[i], i, plays);
+    el.innerHTML = cellsHtml(tracks, i, plays);
   });
   showPlayhead();
 }
@@ -200,23 +215,39 @@ const save = () => localStorage.setItem(STORAGE_KEY, JSON.stringify(project));
 function render() {
   const p = pattern();
   const pages = pageCount();
-  const plays = playPattern(p);
+  const tracks = resolveTracks(p);
+  const plays = playPattern(p, tracks);
   page = clamp(page, 0, pages - 1);
-  grid.innerHTML = p.tracks
+  grid.innerHTML = tracks
     .map((t, i) => {
-      const cells = cellsHtml(t, i, plays);
-      return `<div class="row${t.mute ? ' muted-row' : ''}${i === selected ? ' selected' : ''}${t.lock ? ' locked' : ''}">
-        <button class="name" data-act="select" data-t="${i}">${VOICES[i].name}</button>
+      const cells = cellsHtml(tracks, i, plays);
+      const linked = isFollower(t, i);
+      const under = linked ? `<small>follows ${VOICES[t.follow].name}</small>` : '';
+      return `<div class="row${t.mute ? ' muted-row' : ''}${i === selected ? ' selected' : ''}${t.lock ? ' locked' : ''}${linked ? ' follower' : ''}">
+        <button class="name" data-act="select" data-t="${i}">${VOICES[i].name}${under}</button>
         <button class="mini${t.mute ? ' on' : ''}" data-act="mute" data-t="${i}" title="Mute">M</button>
-        <button class="mini" data-act="rotL" data-t="${i}" title="Rotate one step earlier">◀</button>
-        <button class="mini" data-act="rotR" data-t="${i}" title="Rotate one step later">▶</button>
+        <button class="mini" data-act="rotL" data-t="${i}" title="Move one step earlier">◀</button>
+        <button class="mini" data-act="rotR" data-t="${i}" title="Move one step later">▶</button>
         <input type="range" class="dens" min="0" max="2" step="0.02" value="${t.density}" data-act="density" data-t="${i}" title="Density: left thins, right adds ghost hits" />
         <div class="cells" data-row="${i}">${cells}</div>
       </div>`;
     })
     .join('');
 
-  const sel = p.tracks[selected];
+  const sel = tracks[selected];
+  // A follower has no steps of its own to edit: its hits come from its mother.
+  const following = isFollower(sel, selected);
+  motherSelect.value = String(following ? sel.follow : -1);
+  [...motherSelect.options].forEach((o) => {
+    const i = Number(o.value);
+    o.disabled = i >= 0 && leadsTo(p, i, selected);
+  });
+  $('offsetGroup').hidden = !following;
+  $<HTMLInputElement>('motherOffset').value = String(sel.offset);
+  $<HTMLInputElement>('motherOffset').max = String(sel.length - 1);
+  document
+    .querySelectorAll<HTMLButtonElement | HTMLInputElement>('#hits, #len, [data-target="hits"], [data-target="len"], #clearTrack')
+    .forEach((el) => (el.disabled = following));
   $('trackName').textContent = VOICES[selected].name;
   $<HTMLInputElement>('hits').value = String(hitCount(sel));
   $<HTMLInputElement>('hits').max = String(sel.length);
@@ -225,8 +256,8 @@ function render() {
   $<HTMLInputElement>('diceE').value = String(sel.dice.e);
   $<HTMLInputElement>('diceS').value = String(sel.dice.s);
   $('lock').classList.toggle('on', sel.lock);
-  $<HTMLButtonElement>('roll').disabled = sel.lock;
-  $<HTMLButtonElement>('rollTrackPage').disabled = sel.lock || page * PAGE >= sel.length;
+  $<HTMLButtonElement>('roll').disabled = sel.lock || following;
+  $<HTMLButtonElement>('rollTrackPage').disabled = sel.lock || following || page * PAGE >= sel.length;
   $<HTMLButtonElement>('rollAll').disabled = p.tracks.every((t) => t.lock);
   $<HTMLButtonElement>('rollPage').disabled = $<HTMLButtonElement>('rollAll').disabled;
   $<HTMLButtonElement>('undoRoll').disabled = !rollHistory.length;
@@ -236,7 +267,7 @@ function render() {
   duckSelect.value = String(sel.duck);
   [...duckSelect.options].forEach((o) => (o.disabled = Number(o.value) === selected));
   $<HTMLButtonElement>('unshuffle').disabled = sel.seed === 0;
-  $<HTMLButtonElement>('doubleTrack').disabled = sel.length * 2 > MAX_STEPS;
+  $<HTMLButtonElement>('doubleTrack').disabled = following || sel.length * 2 > MAX_STEPS;
   $<HTMLButtonElement>('doubleAll').disabled = p.tracks.every((t) => t.length * 2 > MAX_STEPS);
   document.querySelectorAll<HTMLElement>('#draw button').forEach((b) => {
     b.classList.toggle('on', Number(b.dataset.level) === drawLevel);
@@ -285,6 +316,7 @@ grid.addEventListener('pointerdown', (e) => {
   const s = Number(cell.dataset.s);
   const now = pattern().tracks[t].steps[s];
   selected = t;
+  if (isFollower(pattern().tracks[t], t)) return render(); // nothing to draw on: it copies its mother
   if (e.shiftKey || e.button === 2) {
     // mouse shortcut: cycle the level of one step
     const next = (now === 0 ? 2 : now === 2 ? 3 : now === 3 ? 1 : 2) as Level;
@@ -326,9 +358,9 @@ grid.addEventListener('click', (e) => {
     case 'mute':
       return editTrack(t, (tr) => ({ ...tr, mute: !tr.mute }));
     case 'rotL':
-      return editTrack(t, (tr) => rotate(tr, -1));
+      return editTrack(t, () => shiftTrack(pattern(), t, -1));
     case 'rotR':
-      return editTrack(t, (tr) => rotate(tr, 1));
+      return editTrack(t, () => shiftTrack(pattern(), t, 1));
   }
 });
 
@@ -376,6 +408,13 @@ $('draw').addEventListener('click', (e) => {
   render();
 });
 
+motherSelect.addEventListener('change', () => {
+  editTrack(selected, (tr) => ({ ...tr, follow: Number(motherSelect.value) }));
+});
+$<HTMLInputElement>('motherOffset').addEventListener('change', (e) => {
+  const offset = clamp(Math.round(Number((e.target as HTMLInputElement).value)) || 0, 0, MAX_STEPS - 1);
+  editTrack(selected, (tr) => ({ ...tr, offset }));
+});
 modeSelect.addEventListener('change', () => {
   editTrack(selected, (tr) => ({ ...tr, mode: modeSelect.value as Mode }));
 });
@@ -404,22 +443,22 @@ function roll(change: () => void) {
 }
 
 $('roll').addEventListener('click', () => {
-  if (pattern().tracks[selected].lock) return;
+  if (pattern().tracks[selected].lock || isFollower(pattern().tracks[selected], selected)) return;
   roll(() => (pattern().tracks[selected] = diceTrack(pattern().tracks[selected], selected, Math.random)));
 });
 $('rollTrackPage').addEventListener('click', () => {
   const t = pattern().tracks[selected];
   const from = page * PAGE;
-  if (t.lock || from >= t.length) return;
+  if (t.lock || isFollower(t, selected) || from >= t.length) return;
   roll(() => (pattern().tracks[selected] = diceTrack(t, selected, Math.random, from, from + PAGE)));
 });
 $('rollAll').addEventListener('click', () => {
-  roll(() => (pattern().tracks = pattern().tracks.map((t, i) => (t.lock ? t : diceTrack(t, i, Math.random)))));
+  roll(() => (pattern().tracks = pattern().tracks.map((t, i) => (t.lock || isFollower(t, i) ? t : diceTrack(t, i, Math.random)))));
 });
 $('rollPage').addEventListener('click', () => {
   const from = page * PAGE;
   roll(() => {
-    pattern().tracks = pattern().tracks.map((t, i) => (t.lock ? t : diceTrack(t, i, Math.random, from, from + PAGE)));
+    pattern().tracks = pattern().tracks.map((t, i) => (t.lock || isFollower(t, i) ? t : diceTrack(t, i, Math.random, from, from + PAGE)));
   });
 });
 $('undoRoll').addEventListener('click', () => {
@@ -559,11 +598,11 @@ $<HTMLInputElement>('allLen').addEventListener('change', (e) => {
   const len = Number((e.target as HTMLInputElement).value);
   editAll((t) => setLength(t, len));
 });
-$('rotAllL').addEventListener('click', () => editAll((t) => rotate(t, -1)));
-$('rotAllR').addEventListener('click', () => editAll((t) => rotate(t, 1)));
+$('rotAllL').addEventListener('click', () => editOwn((t) => rotate(t, -1)));
+$('rotAllR').addEventListener('click', () => editOwn((t) => rotate(t, 1)));
 $('doubleAll').addEventListener('click', () => {
   const before = pageCount();
-  pattern().tracks = pattern().tracks.map(doubleTrack);
+  pattern().tracks = pattern().tracks.map((t, i) => (isFollower(t, i) ? t : doubleTrack(t)));
   if (pageCount() > before) page = before; // show the new copy
   commit();
 });

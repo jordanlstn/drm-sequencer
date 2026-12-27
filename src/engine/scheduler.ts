@@ -1,4 +1,4 @@
-import { VELOCITY, ducked, playPattern, type Project } from '../core/pattern';
+import { VELOCITY, ducked, playPattern, resolveTracks, type Project } from '../core/pattern';
 
 const LOOKAHEAD = 0.12; // seconds scheduled ahead of the audio clock
 const TICK_MS = 25;
@@ -51,12 +51,13 @@ export class Scheduler {
       const time = this.nextTime + (this.stepIndex % 2 ? p.swing * stepDur : 0);
       this.hooks.step(this.stepIndex, time);
       const pattern = p.patterns[p.current];
-      const plays = playPattern(pattern);
-      pattern.tracks.forEach((track, voice) => {
+      const tracks = resolveTracks(pattern);
+      const plays = playPattern(pattern, tracks);
+      tracks.forEach((track, voice) => {
         if (track.mute) return;
         const i = this.stepIndex % track.length;
         const level = plays[voice].levels[i];
-        if (!level || ducked(pattern, plays, voice, this.stepIndex)) return;
+        if (!level || ducked(tracks, plays, voice, this.stepIndex)) return;
         // a roll fires again inside the step, a little quieter
         const count = plays[voice].rolls[i];
         for (let k = 0; k < count; k++) {
