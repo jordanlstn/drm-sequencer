@@ -226,6 +226,7 @@ function render() {
       return `<div class="row${t.mute ? ' muted-row' : ''}${i === selected ? ' selected' : ''}${t.lock ? ' locked' : ''}${linked ? ' follower' : ''}">
         <button class="name" data-act="select" data-t="${i}">${VOICES[i].name}${under}</button>
         <button class="mini${t.mute ? ' on' : ''}" data-act="mute" data-t="${i}" title="Mute">M</button>
+        <button class="mini" data-act="roll" data-t="${i}" title="Roll new hits for this track"${t.lock || linked ? ' disabled' : ''}>Roll</button>
         <button class="mini" data-act="rotL" data-t="${i}" title="Move one step earlier">◀</button>
         <button class="mini" data-act="rotR" data-t="${i}" title="Move one step later">▶</button>
         <input type="range" class="dens" min="0" max="2" step="0.02" value="${t.density}" data-act="density" data-t="${i}" title="Density: left thins, right adds ghost hits" />
@@ -356,6 +357,8 @@ grid.addEventListener('click', (e) => {
   switch (el.dataset.act) {
     case 'select':
       return render();
+    case 'roll':
+      return rollTrack(t);
     case 'mute':
       return editTrack(t, (tr) => ({ ...tr, mute: !tr.mute }));
     case 'rotL':
@@ -431,6 +434,26 @@ $('reshuffle').addEventListener('click', () => {
 });
 $('unshuffle').addEventListener('click', () => editTrack(selected, (tr) => ({ ...tr, seed: 0 })));
 
+// ---- tabs ------------------------------------------------------------------
+
+// One panel of controls shows under the grid at a time; tapping the open tab closes
+// it and gives the grid the room.
+const TAB_KEY = 'drm-sequencer-tab';
+let tab = localStorage.getItem(TAB_KEY) ?? 'track';
+
+function showTab() {
+  document.querySelectorAll<HTMLElement>('[data-panel]').forEach((el) => (el.hidden = el.dataset.panel !== tab));
+  document.querySelectorAll<HTMLElement>('#tabs [data-tab]').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
+}
+$('tabs').addEventListener('click', (e) => {
+  const name = (e.target as HTMLElement).closest<HTMLElement>('[data-tab]')?.dataset.tab;
+  if (!name) return;
+  tab = tab === name ? '' : name;
+  localStorage.setItem(TAB_KEY, tab);
+  showTab();
+});
+showTab();
+
 // ---- dice ------------------------------------------------------------------
 
 // What each roll replaced, newest last, so a roll can be taken back.
@@ -443,10 +466,12 @@ function roll(change: () => void) {
   commit();
 }
 
-$('roll').addEventListener('click', () => {
-  if (pattern().tracks[selected].lock || isFollower(pattern().tracks[selected], selected)) return;
-  roll(() => (pattern().tracks[selected] = diceTrack(pattern().tracks[selected], selected, Math.random)));
-});
+function rollTrack(index: number) {
+  const t = pattern().tracks[index];
+  if (t.lock || isFollower(t, index)) return;
+  roll(() => (pattern().tracks[index] = diceTrack(t, index, Math.random)));
+}
+$('roll').addEventListener('click', () => rollTrack(selected));
 $('rollTrackPage').addEventListener('click', () => {
   const t = pattern().tracks[selected];
   const from = page * PAGE;

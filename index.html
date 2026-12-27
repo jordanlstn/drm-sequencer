@@ -6,7 +6,8 @@
     <title>DRM Sequencer</title>
   </head>
   <body>
-    <header>
+    <!-- Always on screen: transport, then the controls used while playing. -->
+    <header class="bar">
       <h1>DRM<span>seq</span></h1>
       <button id="play" class="primary" title="Space">Play</button>
       <div class="group">
@@ -15,59 +16,50 @@
         <input id="bpm" type="number" min="40" max="300" step="1" />
         <button data-step="1" data-target="bpm">+</button>
       </div>
-      <label>Swing <input id="swing" type="range" min="0" max="0.6" step="0.01" /><output id="swingOut"></output></label>
-      <div class="group">
-        <span>Pattern</span>
-        <select id="pattern"></select>
-        <button id="rename">Rename</button>
-        <button id="saveAs" title="Save a copy of this pattern under a new name">Save as</button>
-        <button id="newPattern" title="Add an empty pattern">New</button>
-        <button id="deletePattern">Delete</button>
-      </div>
-      <button id="fullscreen" class="right">Full screen</button>
-    </header>
-
-    <section class="bar">
-      <label>Start from
-        <select id="template"><option value="">…</option></select>
-      </label>
+      <label>Pattern <select id="pattern"></select></label>
       <div class="group" id="draw">
         <span>Draw</span>
         <button data-level="1">Ghost</button>
         <button data-level="2">Normal</button>
         <button data-level="3">Accent</button>
       </div>
-      <div class="group">
-        <span>Rotate all</span>
-        <button id="rotAllL" title="Rotate every track one step earlier">◀</button>
-        <button id="rotAllR" title="Rotate every track one step later">▶</button>
-      </div>
+      <button id="fullscreen" class="right">Full screen</button>
+    </header>
+
+    <section class="bar" id="perform">
       <div class="group">
         <span>Page</span>
         <div class="group" id="pages"></div>
         <button id="follow" title="Keep the page that is playing on screen">Follow</button>
-        <span>Move pages</span>
-        <button id="pagesL" title="Move every page one place earlier; the first becomes the last">◀</button>
-        <button id="pagesR" title="Move every page one place later; the last becomes the first">▶</button>
+        <button id="pagesL" title="Move every page one place earlier; the first becomes the last">◀ Pg</button>
+        <button id="pagesR" title="Move every page one place later; the last becomes the first">Pg ▶</button>
       </div>
       <div class="group">
         <span>Density</span>
         <input id="density" class="dens" type="range" min="0" max="2" step="0.02" title="Thin or thicken every track" />
         <button id="densityReset" title="Play every track as written">As written</button>
       </div>
-      <div class="group">
+      <div class="group right">
         <button id="rollAll" title="Roll new hits for every track that is not locked">Roll all</button>
         <button id="rollPage" title="Roll new hits for the 16 steps on screen, on every track that is not locked">Roll page</button>
         <button id="undoRoll" title="Put back what was there before the last roll">Undo roll</button>
       </div>
-      <button id="doubleAll" title="Repeat the pattern into the next steps and double its length">Double</button>
-      <button id="clearAll">Clear pattern</button>
     </section>
 
     <main id="grid"></main>
 
-    <section class="bar" id="trackBar">
+    <!-- One panel at a time. The first three act on the selected track. -->
+    <nav class="bar" id="tabs">
       <strong id="trackName"></strong>
+      <button data-tab="track">Track</button>
+      <button data-tab="density">Density</button>
+      <button data-tab="dice">Dice</button>
+      <span class="gap"></span>
+      <button data-tab="pattern">Pattern</button>
+      <button data-tab="setup">Setup</button>
+    </nav>
+
+    <section class="bar panel" data-panel="track">
       <label>Follows <select id="mother" title="Copy another drum's hits and stay linked to it"></select></label>
       <div class="group" id="offsetGroup">
         <span>Offset</span>
@@ -89,16 +81,9 @@
       </div>
       <button id="doubleTrack" title="Repeat this track into the next steps and double its length">Double</button>
       <button id="clearTrack">Clear track</button>
-      <div class="group right">
-        <span>All lengths</span>
-        <button data-step="-1" data-target="allLen">−</button>
-        <input id="allLen" type="number" min="1" max="64" />
-        <button data-step="1" data-target="allLen">+</button>
-      </div>
     </section>
 
-    <section class="bar" id="densityBar">
-      <span class="hint">Density on this track</span>
+    <section class="bar panel" data-panel="density">
       <label>Right half adds <select id="mode"></select></label>
       <div class="group" id="echoGroup">
         <span>Echo after</span>
@@ -112,8 +97,7 @@
       <button id="unshuffle" title="Back to the standard placement">Original</button>
     </section>
 
-    <section class="bar" id="diceBar">
-      <span class="hint">Dice for this track</span>
+    <section class="bar panel" data-panel="dice">
       <label>Quarters <input id="diceQ" type="range" min="0" max="1" step="0.05" /></label>
       <label>8ths <input id="diceE" type="range" min="0" max="1" step="0.05" /></label>
       <label>16ths <input id="diceS" type="range" min="0" max="1" step="0.05" /></label>
@@ -122,22 +106,47 @@
       <button id="lock" title="Keep this track when rolling all">Lock</button>
     </section>
 
-    <details id="io">
-      <summary>MIDI and files</summary>
+    <section class="bar panel" data-panel="pattern">
+      <div class="group">
+        <button id="rename">Rename</button>
+        <button id="saveAs" title="Save a copy of this pattern under a new name">Save as</button>
+        <button id="newPattern" title="Add an empty pattern">New</button>
+        <button id="deletePattern">Delete</button>
+      </div>
+      <label>Start from
+        <select id="template"><option value="">…</option></select>
+      </label>
+      <label>Swing <input id="swing" type="range" min="0" max="0.6" step="0.01" /><output id="swingOut"></output></label>
+      <div class="group">
+        <span>Rotate all</span>
+        <button id="rotAllL" title="Rotate every track one step earlier">◀</button>
+        <button id="rotAllR" title="Rotate every track one step later">▶</button>
+      </div>
+      <div class="group">
+        <span>All lengths</span>
+        <button data-step="-1" data-target="allLen">−</button>
+        <input id="allLen" type="number" min="1" max="64" />
+        <button data-step="1" data-target="allLen">+</button>
+      </div>
+      <button id="doubleAll" title="Repeat the pattern into the next steps and double its length">Double</button>
+      <button id="clearAll">Clear pattern</button>
+    </section>
+
+    <section class="panel" data-panel="setup">
       <div class="bar">
         <button id="midiConnect">Enable MIDI</button>
         <label>Output <select id="midiOut"><option value="">None</option></select></label>
         <label>Channel <input id="midiCh" type="number" min="1" max="16" /></label>
         <label><input id="preview" type="checkbox" /> Built-in sounds</label>
         <span id="midiStatus" class="hint"></span>
+        <div class="group right">
+          <button id="export">Save project file</button>
+          <button id="import">Open project file</button>
+          <input id="importFile" type="file" accept="application/json,.json" hidden />
+        </div>
       </div>
       <div class="bar" id="notes"></div>
-      <div class="bar">
-        <button id="export">Save project file</button>
-        <button id="import">Open project file</button>
-        <input id="importFile" type="file" accept="application/json,.json" hidden />
-      </div>
-    </details>
+    </section>
 
     <dialog id="dialog">
       <form method="dialog">

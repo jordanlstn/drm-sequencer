@@ -17,6 +17,12 @@ Open http://localhost:5173 in Chrome or Edge (Web MIDI is needed for the DRM1; F
 
 ## Using it
 
+The screen is laid out for a touch-screen laptop (about 1440 x 900) and fits without scrolling:
+
+- **Top two rows** hold what you use while it plays: transport, pattern, draw level, pages, master density and the roll buttons.
+- **The grid** fills the middle. Each row has the drum's name, `M` (mute), `Roll`, ◀ ▶ and its density slider.
+- **Tabs under the grid** show one panel at a time. Track, Density and Dice act on the selected track; Pattern and Setup are for everything else (naming, swing, lengths, MIDI, files). Tap the open tab again to close it and give the grid more room.
+
 - The layout is sized for a touch screen. Tap or drag along a track to draw hits at the level chosen under **Draw** (ghost, normal, accent). Tapping a hit that is already at that level removes it.
 - Per track: tap the name to select it, `M` mutes, ◀ ▶ rotate.
 - The bar under the grid edits the selected track: `Hits` spreads that many hits evenly, `Length` sets the track's own length (1 to 64) so tracks can loop against each other.
