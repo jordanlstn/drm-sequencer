@@ -35,6 +35,8 @@ import {
   type Project,
   type Track,
 } from './core/pattern';
+import { DEFAULTS as CRUNCH_DEFAULTS } from './crunch/dsp';
+import crunchUrl from './crunch/processor.ts?worker&url';
 import { MidiOut } from './engine/midi';
 import { CC, COLOR, Push2, type Encoder } from './engine/push2';
 import { Scheduler } from './engine/scheduler';
@@ -98,10 +100,49 @@ let scheduler: Scheduler | undefined;
 const playhead: { step: number; time: number }[] = [];
 let shownStep = -1;
 
+// The built-in sounds can run through the crunch box. Its settings live in the
+// crunch page's storage, so turning a knob there changes the sound here at once.
+const CRUNCH_KEY = 'crunch-v1';
+const CRUNCH_ON_KEY = 'drm-sequencer-crunch';
+let crunchOn = localStorage.getItem(CRUNCH_ON_KEY) === 'on';
+let bus: GainNode | undefined;
+let crunchNode: AudioWorkletNode | undefined;
+let crunchLoading: Promise<void> | undefined;
+
+function crunchParams() {
+  try {
+    return { ...CRUNCH_DEFAULTS, ...JSON.parse(localStorage.getItem(CRUNCH_KEY) ?? '{}') };
+  } catch {
+    return CRUNCH_DEFAULTS;
+  }
+}
+
+async function routeCrunch() {
+  if (!ctx || !bus) return;
+  if (crunchOn && !crunchNode) {
+    crunchLoading ??= ctx.audioWorklet.addModule(crunchUrl);
+    await crunchLoading;
+    crunchNode ??= new AudioWorkletNode(ctx, 'crunch', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2] });
+    crunchNode.connect(ctx.destination);
+  }
+  bus.disconnect();
+  if (crunchOn && crunchNode) {
+    crunchNode.port.postMessage(crunchParams());
+    bus.connect(crunchNode);
+  } else bus.connect(ctx.destination);
+}
+
+window.addEventListener('storage', (e) => {
+  if (e.key === CRUNCH_KEY) crunchNode?.port.postMessage(crunchParams());
+});
+
 function ensureAudio() {
   if (!ctx) {
     ctx = new AudioContext({ latencyHint: 'interactive' });
-    synth = new DrumSynth(ctx);
+    bus = ctx.createGain();
+    bus.connect(ctx.destination);
+    synth = new DrumSynth(ctx, bus);
+    void routeCrunch();
     const audio = ctx;
     scheduler = new Scheduler(audio, {
       project: () => project,
@@ -876,6 +917,14 @@ importFile.addEventListener('change', async () => {
   commit();
   renderNotes();
   renderMidi();
+});
+
+$('crunch').classList.toggle('on', crunchOn);
+$('crunch').addEventListener('click', () => {
+  crunchOn = !crunchOn;
+  localStorage.setItem(CRUNCH_ON_KEY, crunchOn ? 'on' : 'off');
+  $('crunch').classList.toggle('on', crunchOn);
+  void routeCrunch();
 });
 
 // ---- Push 2 ----------------------------------------------------------------

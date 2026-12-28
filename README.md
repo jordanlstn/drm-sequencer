@@ -74,7 +74,7 @@ Pad colours: amber = hit (dim ghost, bright accent), blue = added by density, da
 
 ## Crunch box (a second page)
 
-`http://localhost:5173/crunch.html` is a separate experiment: a compressor and distortion for finding a crunchy drum sound by ear. Play the built-in test loop, an audio file, or the live input through it; pick a character (Tape, Tube, Clip, Sampler), the order, and five sliders. **Clean** (or the space bar) flips to the unprocessed sound, and **Match loudness** keeps the two equally loud. The sound code is in `src/crunch/dsp.ts`, free of browser code so it can move into a plugin.
+`http://localhost:5173/crunch.html` is a separate experiment: a compressor and distortion for finding a crunchy drum sound by ear. Play the built-in test loop, an audio file, or the live input through it; pick a character (Tape, Tube, Clip, Sampler), the order, and five sliders. **Clean** (or the space bar) flips to the unprocessed sound, and **Match loudness** keeps the two equally loud. To hear the sequencer through it, turn on **Crunch box** in the sequencer's Setup tab and open the crunch page in a second window: its knobs change the sequencer's built-in sounds as you move them. The sound code is in `src/crunch/dsp.ts`, free of browser code so it can move into a plugin.
 
 ## Not built yet
 

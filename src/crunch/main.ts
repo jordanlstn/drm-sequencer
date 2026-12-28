@@ -117,7 +117,8 @@ function render() {
 
 function change(next: Partial<Params>) {
   params = { ...params, ...next };
-  localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...params, bypass: false }));
+  // saved with the Clean switch as it is, so the sequencer page can follow it live
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(params));
   send();
   render();
 }

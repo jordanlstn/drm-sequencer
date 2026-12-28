@@ -6,9 +6,9 @@ export class DrumSynth {
   private out: GainNode;
   private noise: AudioBuffer;
 
-  constructor(private ctx: AudioContext) {
+  constructor(private ctx: AudioContext, to: AudioNode = ctx.destination) {
     const comp = ctx.createDynamicsCompressor();
-    comp.connect(ctx.destination);
+    comp.connect(to);
     this.out = ctx.createGain();
     this.out.gain.value = 0.7;
     this.out.connect(comp);
