@@ -236,6 +236,10 @@ input.dens {
   min-width: 48px;
   padding: 4px 0;
 }
+/* row buttons put away: just the name and the density slider beside the steps */
+#grid.compact .row .mini {
+  display: none;
+}
 .row input.dens {
   width: 120px;
   align-self: center;

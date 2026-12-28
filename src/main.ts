@@ -472,6 +472,20 @@ $('tabs').addEventListener('click', (e) => {
   localStorage.setItem(TAB_KEY, tab);
   showTab();
 });
+// The mute, roll and move buttons on each row can be put away to widen the steps.
+const SIDE_KEY = 'drm-sequencer-side';
+let sideOpen = localStorage.getItem(SIDE_KEY) !== 'closed';
+function showSide() {
+  grid.classList.toggle('compact', !sideOpen);
+  $('sideControls').classList.toggle('on', sideOpen);
+}
+$('sideControls').addEventListener('click', () => {
+  sideOpen = !sideOpen;
+  localStorage.setItem(SIDE_KEY, sideOpen ? 'open' : 'closed');
+  showSide();
+});
+showSide();
+
 $('settings').addEventListener('click', () => {
   footerOpen = !footerOpen;
   localStorage.setItem(FOOTER_KEY, footerOpen ? 'open' : 'closed');
