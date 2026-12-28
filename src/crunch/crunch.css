@@ -1,5 +1,9 @@
 /* Additions to the sequencer's stylesheet for the crunch box page. */
 body.crunch {
+  /* this page is a plain scrolling page, unlike the one-screen sequencer */
+  height: auto;
+  min-height: 100dvh;
+  overflow: auto;
   gap: 14px;
   max-width: 1100px;
   margin: 0 auto;
