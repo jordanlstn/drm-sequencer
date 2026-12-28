@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Crunch</title>
+  </head>
+  <body class="crunch">
+    <header class="bar">
+      <h1>CRUNCH<span>box</span></h1>
+      <button id="play" class="primary">Play</button>
+      <span>Source</span>
+      <div class="group" id="source">
+        <button data-source="loop" class="on">Test loop</button>
+        <button data-source="file">Open audio file</button>
+        <button data-source="live" title="Whatever is plugged into your audio input. Use headphones, or it may feed back.">Live input</button>
+      </div>
+      <input id="file" type="file" accept="audio/*" hidden />
+      <span id="status" class="hint"></span>
+      <button id="bypass" class="right big" title="Hear the clean sound. Space bar does the same.">Clean</button>
+    </header>
+
+    <section class="block">
+      <h2>Starting points</h2>
+      <div class="group" id="presets"></div>
+    </section>
+
+    <section class="block">
+      <h2>Character</h2>
+      <div class="cards" id="character"></div>
+    </section>
+
+    <section class="block">
+      <h2>Order</h2>
+      <div class="group" id="order">
+        <button data-first="false" title="Level the drums, then dirty them. Even, steady crunch.">Squash → Crunch</button>
+        <button data-first="true" title="Dirty the drums, then level them. The dirt gets pulled up and pumps.">Crunch → Squash</button>
+      </div>
+    </section>
+
+    <section class="block sliders">
+      <label><span>Drive</span><input id="drive" type="range" min="0" max="1" step="0.01" /><small>how hard the crunch is pushed</small></label>
+      <label><span>Squash</span><input id="squash" type="range" min="0" max="1" step="0.01" /><small>how much compression</small></label>
+      <label><span>Pump</span><input id="pump" type="range" min="0" max="1" step="0.01" /><small>left: tight and flat · right: slow, breathing</small></label>
+      <label><span>Tone</span><input id="tone" type="range" min="0" max="1" step="0.01" /><small>dark to bright</small></label>
+      <label><span>Mix</span><input id="mix" type="range" min="0" max="1" step="0.01" /><small>clean to fully processed</small></label>
+    </section>
+
+    <section class="block bar">
+      <span>Squash meter</span>
+      <div id="meter"><div id="meterFill"></div></div>
+      <button id="match" title="Keeps the processed sound as loud as the clean one, so louder doesn't fool you">Match loudness</button>
+      <label class="right">Volume <input id="volume" type="range" min="0" max="1" step="0.01" value="0.7" /></label>
+    </section>
+
+    <script type="module" src="/src/crunch/main.ts"></script>
+  </body>
+</html>

@@ -72,6 +72,10 @@ Setup → **Connect Push 2**. Close Live first. Chrome asks for full MIDI contro
 
 Pad colours: amber = hit (dim ghost, bright accent), blue = added by density, dark red = thinned out, white = playhead. The Push's display is not used yet.
 
+## Crunch box (a second page)
+
+`http://localhost:5173/crunch.html` is a separate experiment: a compressor and distortion for finding a crunchy drum sound by ear. Play the built-in test loop, an audio file, or the live input through it; pick a character (Tape, Tube, Clip, Sampler), the order, and five sliders. **Clean** (or the space bar) flips to the unprocessed sound, and **Match loudness** keeps the two equally loud. The sound code is in `src/crunch/dsp.ts`, free of browser code so it can move into a plugin.
+
 ## Not built yet
 
 - **VST3 plugin**, so the sequencer runs inside the DAW and follows its transport while the DRM1's outputs record as separate tracks. The plan is to reuse this UI and pattern format.
