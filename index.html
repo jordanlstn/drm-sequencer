@@ -38,11 +38,12 @@
         <span>Density</span>
         <input id="density" class="dens" type="range" min="0" max="2" step="0.02" title="Thin or thicken every track" />
         <button id="densityReset" title="Play every track as written">As written</button>
+        <button id="writeInAll" title="Make what the density sliders are playing the written pattern, and centre the sliders">Write in</button>
       </div>
       <div class="group right">
         <button id="rollAll" title="Roll new hits for every track that is not locked">Roll all</button>
         <button id="rollPage" title="Roll new hits for the 16 steps on screen, on every track that is not locked">Roll page</button>
-        <button id="undoRoll" title="Put back what was there before the last roll">Undo roll</button>
+        <button id="undoRoll" title="Put back what was there before the last roll or write-in">Undo</button>
       </div>
     </section>
 
@@ -96,6 +97,7 @@
         <span>Steps aside for</span>
         <div class="group" id="duck"></div>
       </div>
+      <button id="writeIn" title="Make what this track's density slider is playing its written hits, and centre the slider">Write in</button>
       <button id="reshuffle" title="Change which hits are added and which drop out first">Reshuffle</button>
       <button id="unshuffle" title="Back to the standard placement">Original</button>
     </section>

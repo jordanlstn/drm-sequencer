@@ -29,6 +29,8 @@ import {
   type Mode,
   type Pattern,
   type TrackPlay,
+  effectiveDensity,
+  writeIn,
   type Project,
   type Track,
 } from './core/pattern';
@@ -270,6 +272,8 @@ function render() {
     b.hidden = i === selected;
   });
   $<HTMLButtonElement>('unshuffle').disabled = sel.seed === 0;
+  $<HTMLButtonElement>('writeIn').disabled = following || effectiveDensity(p, sel) === 1;
+  $<HTMLButtonElement>('writeInAll').disabled = tracks.every((t, i) => isFollower(t, i) || effectiveDensity(p, t) === 1);
   $<HTMLButtonElement>('doubleTrack').disabled = following || sel.length * 2 > MAX_STEPS;
   $<HTMLButtonElement>('doubleAll').disabled = p.tracks.every((t) => t.length * 2 > MAX_STEPS);
   document.querySelectorAll<HTMLElement>('#draw button').forEach((b) => {
@@ -504,6 +508,28 @@ $('undoRoll').addEventListener('click', () => {
     project.current = last.index;
   }
   commit();
+});
+// Write in: what density is playing becomes the pattern, and the sliders go back to
+// centre. Undo takes it back, like a roll.
+$('writeIn').addEventListener('click', () => {
+  const p = pattern();
+  const t = p.tracks[selected];
+  if (isFollower(t, selected)) return;
+  roll(() => {
+    // centre this track's effective density even if the master slider is off centre
+    p.tracks[selected] = { ...writeIn(t, effectiveDensity(p, t), selected), density: clamp(2 - p.density, 0, 2) };
+  });
+});
+$('writeInAll').addEventListener('click', () => {
+  const p = pattern();
+  roll(() => {
+    p.tracks = p.tracks.map((t, i) => {
+      const d = effectiveDensity(p, t);
+      // a follower has no steps to write; it keeps its own density so it sounds the same
+      return isFollower(t, i) ? { ...t, density: d } : { ...writeIn(t, d, i), density: 1 };
+    });
+    p.density = 1;
+  });
 });
 $('lock').addEventListener('click', () => editTrack(selected, (tr) => ({ ...tr, lock: !tr.lock })));
 

@@ -393,6 +393,18 @@ export function shiftTrack(pattern: Pattern, index: number, by: number): Track {
   return { ...t, offset: (((t.offset + by) % n) + n) % n };
 }
 
+/**
+ * Make what density is playing the written steps: thinned hits are removed, added
+ * ghosts and echoes become real hits, accents stay raised. Rolls can't be written
+ * as steps, so those hits go back to firing once. Density itself is left for the
+ * caller to reset. `track` should be a track with steps of its own, not a follower.
+ */
+export function writeIn(track: Track, density: number, voice: number): Track {
+  const steps = track.steps.slice();
+  playTrack(track, density, voice).levels.forEach((level, i) => (steps[i] = level));
+  return { ...track, steps };
+}
+
 /** Just the levels from playTrack. */
 export function played(track: Track, density: number, voice = -1): Level[] {
   return playTrack(track, density, voice).levels;

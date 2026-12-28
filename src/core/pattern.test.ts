@@ -19,6 +19,7 @@ import {
   leadsTo,
   resolveTracks,
   shiftTrack,
+  writeIn,
   normalizeProject,
   parseRow,
   played,
@@ -249,6 +250,21 @@ describe('mother patterns', () => {
     expect(normalizeProject(JSON.parse(JSON.stringify(p)))).toEqual(p);
     p.patterns[0].tracks[3].follow = 3;
     expect(normalizeProject(JSON.parse(JSON.stringify(p))).patterns[0].tracks[3].follow).toBe(-1);
+  });
+});
+
+describe('writeIn', () => {
+  it('turns what density plays into written steps, leaving steps past the length alone', () => {
+    const t = { ...emptyTrack(16, 0), steps: parseRow('x...x...x...x...xx') };
+    expect(row(writeIn(t, 2, 0))).toBe('2000201020102010');
+    expect(row(writeIn(t, 0.5, 0))).toBe(played(t, 0.5, 0).join(''));
+    expect(writeIn(t, 2, 0).steps.slice(16, 18)).toEqual([2, 2]);
+    expect(row(t)).toBe('2000200020002000');
+  });
+
+  it('then sounds the same with the slider back at centre', () => {
+    const t = { ...emptyTrack(16, 5), steps: parseRow('x.xox.x.x.xox.x.'), mode: 'echo' as const };
+    for (const d of [0.3, 0.8, 1.4, 2]) expect(played(writeIn(t, d, 5), 1, 5)).toEqual(played(t, d, 5));
   });
 });
 
