@@ -52,6 +52,26 @@ The default note numbers are placeholders. Set them to whatever your DRM1 has le
 - `src/engine/`: scheduler, built-in sounds, MIDI out.
 - `src/main.ts`: the UI.
 
+## Push 2 (untested on hardware)
+
+Setup → **Connect Push 2**. Close Live first. Chrome asks for full MIDI control, which is needed to switch the Push to its User mode and set pad colours. Written from Ableton's published spec and checked only against a simulated Push.
+
+| Push 2 | Does |
+|---|---|
+| Pad rows | The 8 drums, Kick on top. Each row is 8 steps (half the screen's page). |
+| Hitting a pad | Soft = ghost, medium = normal, hard = accent. Hitting a lit pad clears it. |
+| Page ◀ ▶ | Move the pads half a page |
+| 8 knobs | Density per drum |
+| Master knob | Master density |
+| Tempo / Swing knobs | Tempo / swing |
+| Buttons above display | Mute |
+| Buttons below display | Roll |
+| Buttons right of the pads | Select a drum |
+| Arrows ◀ ▶ / ▲ ▼ | Move the selected drum a step / select the drum above or below |
+| Play, Undo | Play/stop, undo a roll |
+
+Pad colours: amber = hit (dim ghost, bright accent), blue = added by density, dark red = thinned out, white = playhead. The Push's display is not used yet.
+
 ## Not built yet
 
 - **VST3 plugin**, so the sequencer runs inside the DAW and follows its transport while the DRM1's outputs record as separate tracks. The plan is to reuse this UI and pattern format.

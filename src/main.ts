@@ -36,6 +36,7 @@ import {
   type Track,
 } from './core/pattern';
 import { MidiOut } from './engine/midi';
+import { CC, COLOR, Push2, type Encoder } from './engine/push2';
 import { Scheduler } from './engine/scheduler';
 import { DrumSynth } from './engine/synth';
 
@@ -126,6 +127,7 @@ function togglePlay() {
     scheduler!.start();
   }
   $('play').textContent = scheduler!.playing ? 'Stop' : 'Play';
+  paintPush();
 }
 
 function audition(voice: number, level: Level) {
@@ -142,6 +144,7 @@ function showPlayhead() {
   document.querySelectorAll<HTMLElement>('#pages button').forEach((b) => {
     b.classList.toggle('playing', Number(b.dataset.page) === playing);
   });
+  paintPush();
   if (shownStep < 0) return;
   resolveTracks(pattern()).forEach((t, i) => {
     document.querySelector(`.cell[data-t="${i}"][data-s="${shownStep % t.length}"]`)?.classList.add('ph');
@@ -875,6 +878,135 @@ importFile.addEventListener('change', async () => {
   renderMidi();
 });
 
+// ---- Push 2 ----------------------------------------------------------------
+// Pad rows are the drums, Kick on top like the screen. A row holds 8 steps, so the
+// pads show half of the screen's page; Page ◀ ▶ on the Push moves by half a page.
+
+const PUSH_KEY = 'drm-sequencer-push';
+const PADS = 8;
+const push = new Push2();
+let padHalf = 0; // which half of the screen's page the pads show
+const padFirst = () => page * PAGE + padHalf * PADS;
+
+/** How hard a pad was hit decides the level. Thresholds are a first guess. */
+const levelFor = (velocity: number): Level => (velocity < 45 ? 1 : velocity < 105 ? 2 : 3);
+const HIT = [COLOR.off, COLOR.ghost, COLOR.normal, COLOR.accent];
+
+function paintPush() {
+  if (!push.found) return;
+  const p = pattern();
+  const tracks = resolveTracks(p);
+  const plays = playPattern(p, tracks);
+  const first = padFirst();
+  tracks.forEach((t, i) => {
+    const at = shownStep < 0 ? -1 : shownStep % t.length;
+    for (let col = 0; col < PADS; col++) {
+      const s = first + col;
+      let color: number = COLOR.off;
+      if (s < t.length) {
+        const wrote = t.steps[s];
+        const sounds = ducked(tracks, plays, i, s) ? 0 : plays[i].levels[s];
+        if (s === at) color = COLOR.white;
+        else if (t.mute) color = wrote || sounds ? COLOR.muted : COLOR.off;
+        else if (wrote && !sounds) color = COLOR.cut;
+        else if (!wrote && sounds) color = COLOR.add;
+        else if (sounds) color = HIT[sounds];
+        else if (s % 4 === 0) color = COLOR.beat;
+      }
+      push.pad(7 - i, col, color);
+    }
+    push.button(CC.above + i, t.mute ? COLOR.amber : COLOR.dim);
+    push.button(CC.below + i, t.lock || isFollower(t, i) ? COLOR.off : COLOR.dim);
+    push.button(CC.sceneBottom + 7 - i, i === selected ? COLOR.white : COLOR.dim);
+  });
+  const here = page * 2 + padHalf;
+  push.button(CC.pageLeft, here > 0 ? COLOR.white : COLOR.off);
+  push.button(CC.pageRight, here < pageCount() * 2 - 1 ? COLOR.white : COLOR.off);
+  push.button(CC.play, scheduler?.playing ? COLOR.green : COLOR.white);
+  push.button(CC.undo, rollHistory.length ? COLOR.white : COLOR.off);
+}
+
+push.onpad = (row, col, velocity) => {
+  const i = 7 - row;
+  const s = padFirst() + col;
+  const t = pattern().tracks[i];
+  selected = i;
+  // a follower copies its mother, and steps past the end don't exist: just select
+  if (isFollower(t, i) || s >= t.length) return render();
+  const level = t.steps[s] ? 0 : levelFor(velocity);
+  setStep(i, s, level);
+  audition(i, level);
+};
+
+const turn = (value: number, steps: number) => Math.round(clamp(value + steps * 0.01, 0, 2) * 100) / 100;
+push.onencoder = (which: Encoder, steps) => {
+  if (which === 'tempo') project.bpm = clamp(project.bpm + steps, 40, 300);
+  else if (which === 'swing') project.swing = Math.round(clamp(project.swing + steps * 0.01, 0, 0.6) * 100) / 100;
+  else if (which === 'master') pattern().density = turn(pattern().density, steps);
+  else pattern().tracks[which].density = turn(pattern().tracks[which].density, steps);
+  commit();
+};
+
+function movePads(by: number) {
+  const next = clamp(page * 2 + padHalf + by, 0, pageCount() * 2 - 1);
+  page = next >> 1;
+  padHalf = next & 1;
+  follow = false; // choosing by hand means staying there
+  render();
+}
+
+push.onbutton = (cc) => {
+  if (cc >= CC.above && cc < CC.above + 8) return editTrack(cc - CC.above, (t) => ({ ...t, mute: !t.mute }));
+  if (cc >= CC.below && cc < CC.below + 8) return rollTrack(cc - CC.below);
+  if (cc >= CC.sceneBottom && cc < CC.sceneBottom + 8) {
+    selected = 7 - (cc - CC.sceneBottom);
+    return render();
+  }
+  switch (cc) {
+    case CC.play:
+      return togglePlay();
+    case CC.undo:
+      return $('undoRoll').click();
+    case CC.pageLeft:
+      return movePads(-1);
+    case CC.pageRight:
+      return movePads(1);
+    case CC.left:
+      return editTrack(selected, () => shiftTrack(pattern(), selected, -1));
+    case CC.right:
+      return editTrack(selected, () => shiftTrack(pattern(), selected, 1));
+    case CC.up:
+    case CC.down:
+      selected = clamp(selected + (cc === CC.up ? -1 : 1), 0, VOICES.length - 1);
+      return render();
+  }
+};
+
+function renderPush() {
+  $('pushConnect').hidden = push.asked;
+  $('pushStatus').textContent = !push.supported
+    ? 'This browser has no Web MIDI. Use Chrome or Edge.'
+    : !push.asked
+      ? ''
+      : push.found
+        ? 'Push 2 connected.'
+        : 'No Push 2 found. Plug it in and close Live.';
+  paintPush();
+}
+push.onchange = renderPush;
+
+async function connectPush() {
+  try {
+    await push.connect();
+    localStorage.setItem(PUSH_KEY, 'on');
+  } catch {
+    $('pushStatus').textContent = 'MIDI access was blocked for this page.';
+    return;
+  }
+  renderPush();
+}
+$('pushConnect').addEventListener('click', connectPush);
+
 // ---- start -----------------------------------------------------------------
 
 render();
@@ -886,6 +1018,16 @@ if (project.midi.output && midi.supported) {
     ?.query({ name: 'midi' as PermissionName })
     .then((s) => {
       if (s.state === 'granted') void connectMidi();
+    })
+    .catch(() => {});
+}
+renderPush();
+// Same for the Push, if it was connected last time.
+if (localStorage.getItem(PUSH_KEY) === 'on' && push.supported) {
+  navigator.permissions
+    ?.query({ name: 'midi', sysex: true } as PermissionDescriptor)
+    .then((s) => {
+      if (s.state === 'granted') void connectPush();
     })
     .catch(() => {});
 }
