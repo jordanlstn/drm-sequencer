@@ -50,8 +50,12 @@
       </div>
       <div class="group right">
         <button id="openFollows" title="See and change which drums copy which, or deal the links out at random.">Follows</button>
-        <button id="rollAll" title="New random hits for every drum that is not locked.">Randomize all</button>
-        <button id="rollPage" title="New random hits on the 16 steps on screen only, for every drum that is not locked.">Randomize page</button>
+        <div class="group" title="Three ways to get new random hits. Locked drums are always left alone.">
+          <span>Randomize</span>
+          <button id="rollAll" title="Randomize all: new random hits for every drum that is not locked.">All</button>
+          <button id="rollPage" title="Randomize page: new random hits on the 16 steps on screen only, for every drum that is not locked.">Page</button>
+          <button id="rollEnds" title="Randomize endings: keeps the groove and changes how each bar ends, most of all the end of bar 4. A one or two bar pattern is first repeated out to four bars. Tap again for different endings.">Endings</button>
+        </div>
         <button id="undoRoll" title="Take back the last change. Works for anything: drawing, clearing, randomizing, sliders.">Undo</button>
       </div>
     </section>
@@ -118,6 +122,7 @@
       <label title="How likely a random hit is on the in-between 16th notes.">16ths <input id="diceS" type="range" min="0" max="1" step="0.05" /></label>
       <button id="roll" title="New random hits for this drum, using the chances on the left.">Randomize</button>
       <button id="rollTrackPage" title="New random hits for this drum on the 16 steps on screen only.">Randomize page</button>
+      <button id="rollTrackEnds" title="Keeps this drum's groove and changes how each bar ends, most of all the end of bar 4. A one or two bar drum is first repeated out to four bars.">Randomize endings</button>
       <button id="lock" title="A locked drum is skipped by Randomize all and by Randomize in the Follows window.">Lock</button>
     </section>
 

@@ -26,6 +26,7 @@ import {
   rotate,
   setLength,
   shiftTrack,
+  varyEndings,
   type Level,
   type Mode,
   type TrackPlay,
@@ -351,6 +352,8 @@ function render() {
   $<HTMLButtonElement>('rollTrackPage').disabled = sel.lock || following || page * PAGE >= sel.length;
   $<HTMLButtonElement>('rollAll').disabled = p.tracks.every((t) => t.lock);
   $<HTMLButtonElement>('rollPage').disabled = $<HTMLButtonElement>('rollAll').disabled;
+  $<HTMLButtonElement>('rollEnds').disabled = $<HTMLButtonElement>('rollAll').disabled;
+  $<HTMLButtonElement>('rollTrackEnds').disabled = sel.lock || following;
   $<HTMLButtonElement>('undoRoll').disabled = !undoStack.length;
   modeSelect.value = sel.mode;
   $('echoGroup').hidden = sel.mode !== 'echo';
@@ -738,6 +741,16 @@ $('rollPage').addEventListener('click', () => {
   roll(() => {
     pattern().tracks = pattern().tracks.map((t, i) => (t.lock || isFollower(t, i) ? t : diceTrack(t, i, Math.random, from, from + PAGE)));
   });
+});
+// Endings: the groove stays, the ends of the bars change. Starts from the page
+// playing or shown, so it is easy to hear the new fourth bar come round.
+const canVary = (t: Track, i: number) => !t.lock && !isFollower(t, i);
+$('rollEnds').addEventListener('click', () => {
+  roll(() => (pattern().tracks = pattern().tracks.map((t, i) => (canVary(t, i) ? varyEndings(t, i, Math.random) : t))));
+});
+$('rollTrackEnds').addEventListener('click', () => {
+  const t = pattern().tracks[selected];
+  if (canVary(t, selected)) roll(() => (pattern().tracks[selected] = varyEndings(t, selected, Math.random)));
 });
 $('undoRoll').addEventListener('click', undo);
 // Write in: what density is playing becomes the pattern, and the sliders go back to

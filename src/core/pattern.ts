@@ -98,6 +98,40 @@ export function diceTrack(track: Track, voice: number, rng: () => number, from =
   return { ...track, steps };
 }
 
+/**
+ * Keep the groove and vary how each bar ends, most of all the end of every fourth
+ * bar. `rng` returns 0..1.
+ *
+ * A track of one or two bars is first repeated out to four, so there is a phrase to
+ * vary. Then, in every bar, some of the last beat's steps are rolled again; in the
+ * fourth bar it is the last two beats, more of them change, and the in-between notes
+ * are likelier to land, so it reads as a fill. Everything before those endings is
+ * left exactly as it was.
+ */
+export function varyEndings(track: Track, voice: number, rng: () => number): Track {
+  let t = track;
+  while (t.length === 16 || t.length === 32) t = doubleTrack(t);
+  const steps = t.steps.slice();
+  const beats = BEAT_BIAS[voice] ?? [1, 1, 1, 1];
+  for (let bar = 0; bar * 16 < t.length; bar++) {
+    const big = bar % 4 === 3;
+    const change = big ? 0.8 : 0.5; // how many of the ending's steps are rolled again
+    const lift = big ? 0.25 : 0.1; // extra chance for the notes between the beats
+    for (let pos = big ? 8 : 12; pos < 16; pos++) {
+      const i = bar * 16 + pos;
+      if (i >= t.length || rng() >= change) continue;
+      const [chance, level]: [number, Level] =
+        pos % 4 === 0
+          ? [t.dice.q * beats[pos / 4], 2]
+          : pos % 2 === 0
+            ? [t.dice.e + lift, 2]
+            : [t.dice.s + lift, 1];
+      steps[i] = rng() < chance ? level : 0;
+    }
+  }
+  return { ...t, steps };
+}
+
 export interface Pattern {
   name: string;
   /** Master density, 0..2. Shifts every track's density by (this - 1). */

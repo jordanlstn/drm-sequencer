@@ -11,6 +11,7 @@ import {
   playPattern,
   playTrack,
   randomFollows,
+  varyEndings,
   emptyPattern,
   nextName,
   emptyTrack,
@@ -317,6 +318,57 @@ describe('randomFollows', () => {
   it('does nothing when no track has hits', () => {
     const p = emptyPattern();
     expect(randomFollows(p, seeded(7))).toBe(p.tracks);
+  });
+});
+
+describe('varyEndings', () => {
+  const seeded = (seed: number) => () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 2 ** 32;
+  };
+  const kit = () => fromTemplate(TEMPLATES[0]).tracks;
+
+  it('grows a one-bar track to four bars and leaves the groove alone', () => {
+    for (let seed = 1; seed <= 50; seed++) {
+      kit().forEach((before, voice) => {
+        const after = varyEndings(before, voice, seeded(seed));
+        expect(after.length).toBe(64);
+        for (let bar = 0; bar < 4; bar++) {
+          const kept = bar === 3 ? 8 : 12; // steps of the bar that must not change
+          for (let pos = 0; pos < kept; pos++) expect(after.steps[bar * 16 + pos]).toBe(before.steps[pos]);
+        }
+      });
+    }
+  });
+
+  it('changes the end of the fourth bar more than the others', () => {
+    let small = 0;
+    let big = 0;
+    for (let seed = 1; seed <= 200; seed++) {
+      kit().forEach((before, voice) => {
+        const after = varyEndings(before, voice, seeded(seed));
+        for (let i = 0; i < 64; i++) {
+          if (after.steps[i] === before.steps[i % 16]) continue;
+          if (i >= 48) big++;
+          else small++;
+        }
+      });
+    }
+    expect(small).toBeGreaterThan(0);
+    expect(big).toBeGreaterThan(small / 3); // one bar against three, and still at least as busy per bar
+  });
+
+  it('gives different endings on different rolls', () => {
+    const hats = kit()[5];
+    const rolls = new Set([1, 2, 3, 4, 5, 6].map((seed) => row(varyEndings(hats, 5, seeded(seed)))));
+    expect(rolls.size).toBeGreaterThan(3);
+  });
+
+  it('leaves odd lengths at their length', () => {
+    const t = setLength(kit()[0], 12);
+    expect(varyEndings(t, 0, seeded(3)).length).toBe(12);
+    const long = doubleTrack(doubleTrack(kit()[0]));
+    expect(varyEndings(long, 0, seeded(3)).length).toBe(64);
   });
 });
 
