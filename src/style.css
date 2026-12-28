@@ -186,7 +186,7 @@ input.dens {
   background: linear-gradient(var(--dim), var(--dim)) center / 2px 26px no-repeat;
 }
 #density {
-  width: 170px;
+  width: 140px;
 }
 
 /* ---- grid ---- */

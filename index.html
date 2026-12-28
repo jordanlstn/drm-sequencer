@@ -35,9 +35,10 @@
       <div class="group">
         <span>Page</span>
         <div class="group" id="pages"></div>
+        <button id="doubleAll" title="Double: copies the whole pattern into the pages after it and doubles its length, so one page becomes two and two become four. Stops at four pages.">Double</button>
         <button id="follow" title="When on, the screen turns to whichever page is playing.">Follow</button>
         <div class="group" title="Move whole pages round the pattern. For when page 1 sounds like it should come last.">
-          <span>Move page</span>
+          <span>Move</span>
           <button id="pagesL" title="Move every page one place earlier; the first becomes the last">◀</button>
           <button id="pagesR" title="Move every page one place later; the last becomes the first">▶</button>
         </div>
@@ -148,7 +149,6 @@
         <input id="allLen" type="number" min="1" max="64" />
         <button data-step="1" data-target="allLen">+</button>
       </div>
-      <button id="doubleAll" title="Repeat the whole pattern into the next steps and double its length.">Double</button>
       <button id="clearAll" title="Remove every hit in this pattern. Undo brings them back.">Clear pattern</button>
     </section>
 

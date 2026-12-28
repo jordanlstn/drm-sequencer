@@ -64,7 +64,7 @@ Step colours: amber is a hit (dim for ghost, bright for accent), a dashed outlin
 
 **Follows.** A follower plays another drum's hits, later by its offset, and changes whenever that drum does. Its own hits are kept and return when it stops following. The **Follows** button opens an editor for all eight drums, with **Randomize** to deal the links out at random.
 
-**Lengths and pages.** Every drum has its own length, so drums can loop against each other. **Double** repeats a drum or the whole pattern into the next steps. **Move page** ◀ ▶ shifts whole bars round, for when bar 1 sounds like it should come last. **Follow** keeps the playing page on screen.
+**Lengths and pages.** Every drum has its own length, so drums can loop against each other. **Double**, next to the page buttons, copies the whole pattern into the pages after it; the Track tab has one for a single drum. **Move page** ◀ ▶ shifts whole bars round, for when bar 1 sounds like it should come last. **Follow** keeps the playing page on screen.
 
 **Patterns.** Named, and chosen from the dropdown. Rename, copy, add, delete, or replace with one of four ready-made beats. One tempo is shared by every pattern.
 
