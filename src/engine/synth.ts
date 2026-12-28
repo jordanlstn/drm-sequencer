@@ -24,11 +24,13 @@ export class DrumSynth {
       case 0: // kick
         this.tone(t, 160, 46, 0.07, 0.45, g);
         break;
+      // Drums 1 and 2 are tuned as bass notes a fourth apart (A1 and D2). A triangle
+      // wave gives them overtones, so they still read on small speakers.
       case 1: // drum 1
-        this.tone(t, 190, 95, 0.1, 0.3, g * 0.8);
+        this.tone(t, 75, 55, 0.04, 0.4, g * 0.9, 'triangle');
         break;
       case 2: // drum 2
-        this.tone(t, 340, 180, 0.08, 0.22, g * 0.7);
+        this.tone(t, 100, 73.4, 0.04, 0.34, g * 0.85, 'triangle');
         break;
       case 3: // multi: two detuned squares, bell-ish
         this.tone(t, 540, 540, 0.01, 0.14, g * 0.18, 'square', 1800);
