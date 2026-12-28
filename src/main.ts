@@ -453,8 +453,16 @@ $('unshuffle').addEventListener('click', () => editTrack(selected, (tr) => ({ ..
 const TAB_KEY = 'drm-sequencer-tab';
 let tab = localStorage.getItem(TAB_KEY) ?? 'track';
 
+// The whole footer (tabs and panel) can be put away to give the grid its height.
+const FOOTER_KEY = 'drm-sequencer-footer';
+let footerOpen = localStorage.getItem(FOOTER_KEY) !== 'closed';
+
 function showTab() {
-  document.querySelectorAll<HTMLElement>('[data-panel]').forEach((el) => (el.hidden = el.dataset.panel !== tab));
+  $('tabs').hidden = !footerOpen;
+  $('settings').classList.toggle('on', footerOpen);
+  document
+    .querySelectorAll<HTMLElement>('[data-panel]')
+    .forEach((el) => (el.hidden = !footerOpen || el.dataset.panel !== tab));
   document.querySelectorAll<HTMLElement>('#tabs [data-tab]').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
 }
 $('tabs').addEventListener('click', (e) => {
@@ -462,6 +470,11 @@ $('tabs').addEventListener('click', (e) => {
   if (!name) return;
   tab = tab === name ? '' : name;
   localStorage.setItem(TAB_KEY, tab);
+  showTab();
+});
+$('settings').addEventListener('click', () => {
+  footerOpen = !footerOpen;
+  localStorage.setItem(FOOTER_KEY, footerOpen ? 'open' : 'closed');
   showTab();
 });
 showTab();

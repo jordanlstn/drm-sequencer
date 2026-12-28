@@ -21,7 +21,7 @@ The screen is laid out for a touch-screen laptop (about 1440 x 900) and fits wit
 
 - **Top two rows** hold what you use while it plays: transport, pattern, draw level, pages, master density and the roll buttons.
 - **The grid** fills the middle. Each row has the drum's name, `M` (mute), `Roll`, ◀ ▶ and its density slider.
-- **Tabs under the grid** show one panel at a time. Track, Density and Dice act on the selected track; Pattern and Setup are for everything else (naming, swing, lengths, MIDI, files). Tap the open tab again to close it and give the grid more room.
+- **Tabs under the grid** show one panel at a time. Track, Density and Dice act on the selected track; Pattern and Setup are for everything else (naming, swing, lengths, MIDI, files). Tap the open tab again to close it, or tap **Settings** (top right) to hide the tabs altogether, and the grid takes the room.
 
 - The layout is sized for a touch screen. Tap or drag along a track to draw hits at the level chosen under **Draw** (ghost, normal, accent). Tapping a hit that is already at that level removes it.
 - Per track: tap the name to select it, `M` mutes, ◀ ▶ rotate.
