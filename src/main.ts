@@ -169,13 +169,12 @@ const grid = $('grid');
 const patternSelect = $<HTMLSelectElement>('pattern');
 let patternSig = '';
 const modeSelect = $<HTMLSelectElement>('mode');
-const duckSelect = $<HTMLSelectElement>('duck');
+const duckButtons = $('duck');
 const motherSelect = $<HTMLSelectElement>('mother');
 motherSelect.add(new Option('Nothing', '-1'));
 VOICES.forEach((v, i) => motherSelect.add(new Option(v.name, String(i))));
 MODES.forEach((m) => modeSelect.add(new Option(m.name, m.id)));
-duckSelect.add(new Option('Nothing', '-1'));
-VOICES.forEach((v, i) => duckSelect.add(new Option(v.name, String(i))));
+duckButtons.innerHTML = VOICES.map((v, i) => `<button data-duck="${i}">${v.name}</button>`).join('');
 
 /** One page of a track's steps, marking what density and ducking change. */
 function cellsHtml(tracks: Track[], i: number, plays: TrackPlay[]): string {
@@ -265,8 +264,11 @@ function render() {
   modeSelect.value = sel.mode;
   $('echoGroup').hidden = sel.mode !== 'echo';
   $<HTMLInputElement>('echoGap').value = String(sel.echo);
-  duckSelect.value = String(sel.duck);
-  [...duckSelect.options].forEach((o) => (o.disabled = Number(o.value) === selected));
+  duckButtons.querySelectorAll<HTMLButtonElement>('button').forEach((b) => {
+    const i = Number(b.dataset.duck);
+    b.classList.toggle('on', sel.duck.includes(i));
+    b.hidden = i === selected;
+  });
   $<HTMLButtonElement>('unshuffle').disabled = sel.seed === 0;
   $<HTMLButtonElement>('doubleTrack').disabled = following || sel.length * 2 > MAX_STEPS;
   $<HTMLButtonElement>('doubleAll').disabled = p.tracks.every((t) => t.length * 2 > MAX_STEPS);
@@ -426,8 +428,14 @@ $<HTMLInputElement>('echoGap').addEventListener('change', (e) => {
   const gap = clamp(Math.round(Number((e.target as HTMLInputElement).value)) || 3, 1, ECHO_MAX);
   editTrack(selected, (tr) => ({ ...tr, echo: gap }));
 });
-duckSelect.addEventListener('change', () => {
-  editTrack(selected, (tr) => ({ ...tr, duck: Number(duckSelect.value) }));
+duckButtons.addEventListener('click', (e) => {
+  const d = (e.target as HTMLElement).dataset.duck;
+  if (d === undefined) return;
+  const i = Number(d);
+  editTrack(selected, (tr) => ({
+    ...tr,
+    duck: tr.duck.includes(i) ? tr.duck.filter((x) => x !== i) : [...tr.duck, i].sort(),
+  }));
 });
 $('reshuffle').addEventListener('click', () => {
   editTrack(selected, (tr) => ({ ...tr, seed: 1 + Math.floor(Math.random() * 99999) }));

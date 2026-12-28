@@ -43,8 +43,8 @@ export interface Track {
   echo: number;
   /** 0 is the standard placement; any other value reshuffles what density adds and drops. */
   seed: number;
-  /** Index of a track this one steps aside for (silent on steps where that one plays), or -1. */
-  duck: number;
+  /** Tracks this one steps aside for: it is silent on steps where any of them plays. */
+  duck: number[];
   /**
    * Index of a "mother" track this one copies, or -1. A follower plays the mother's
    * steps and length, `offset` steps later, and ignores its own steps.
@@ -126,7 +126,7 @@ export function emptyTrack(length = 16, voice = -1): Track {
     mode: 'ghosts',
     echo: 3,
     seed: 0,
-    duck: -1,
+    duck: [],
     dice: { ...(DICE_DEFAULTS[voice] ?? { q: 0.5, e: 0.3, s: 0.1 }) },
     lock: false,
     follow: -1,
@@ -409,10 +409,10 @@ export function playPattern(pattern: Pattern, tracks = resolveTracks(pattern)): 
  * of different lengths line up correctly.
  */
 export function ducked(tracks: Track[], plays: TrackPlay[], voice: number, step: number): boolean {
-  const d = tracks[voice].duck;
-  if (d < 0 || d === voice) return false;
-  const by = tracks[d];
-  return !by.mute && plays[d].levels[step % by.length] > 0;
+  return tracks[voice].duck.some((d) => {
+    const by = tracks[d];
+    return d !== voice && !!by && !by.mute && plays[d].levels[step % by.length] > 0;
+  });
 }
 
 // ---- starting points -------------------------------------------------------
@@ -525,7 +525,8 @@ export function normalizeProject(raw: unknown): Project {
         lock: !!tr?.lock,
         follow: voiceOr(tr?.follow, t),
         offset: clamp(Number(tr?.offset) | 0, 0, MAX_STEPS - 1),
-        duck: voiceOr(tr?.duck, t),
+        // older projects stored a single track here
+        duck: [...new Set([tr?.duck].flat().map((d) => voiceOr(d, t)))].filter((d) => d >= 0).sort(),
       };
     }),
   }));

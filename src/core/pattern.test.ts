@@ -161,7 +161,7 @@ describe('density modes, reshuffle and ducking', () => {
   it('a track steps aside when the track it ducks for plays', () => {
     const p = emptyPattern();
     p.tracks[0] = kick;
-    p.tracks[1] = { ...emptyTrack(16), steps: parseRow('xxxxxxxxxxxxxxxx'), duck: 0 };
+    p.tracks[1] = { ...emptyTrack(16), steps: parseRow('xxxxxxxxxxxxxxxx'), duck: [0] };
     const plays = playPattern(p);
     expect([0, 1, 4, 5].map((s) => ducked(resolveTracks(p), plays, 1, s))).toEqual([true, false, true, false]);
     expect(ducked(resolveTracks(p), plays, 0, 0)).toBe(false);
@@ -169,10 +169,30 @@ describe('density modes, reshuffle and ducking', () => {
     expect(ducked(resolveTracks(p), playPattern(p), 1, 0)).toBe(false);
   });
 
+  it('a track can step aside for several others', () => {
+    const p = emptyPattern();
+    p.tracks[0] = { ...p.tracks[0], steps: parseRow('x...') };
+    p.tracks[4] = { ...p.tracks[4], steps: parseRow('..x.') };
+    p.tracks[5] = { ...p.tracks[5], steps: parseRow('xxxx'), duck: [0, 4] };
+    const tracks = resolveTracks(p);
+    expect([0, 1, 2, 3].map((s) => ducked(tracks, playPattern(p), 5, s))).toEqual([true, false, true, false]);
+  });
+
+  it('reads the single step-aside track that older projects saved', () => {
+    const p = JSON.parse(JSON.stringify(defaultProject()));
+    p.patterns[0].tracks[1].duck = 0;
+    p.patterns[0].tracks[2].duck = -1;
+    p.patterns[0].tracks[3].duck = [4, 3, 4, 99, 0];
+    const tracks = normalizeProject(p).patterns[0].tracks;
+    expect(tracks[1].duck).toEqual([0]);
+    expect(tracks[2].duck).toEqual([]);
+    expect(tracks[3].duck).toEqual([0, 4]);
+  });
+
   it('ducking follows what density makes the other track play', () => {
     const p = emptyPattern();
     p.tracks[0] = { ...kick, density: 0 };
-    p.tracks[1] = { ...emptyTrack(16), steps: parseRow('x'), duck: 0 };
+    p.tracks[1] = { ...emptyTrack(16), steps: parseRow('x'), duck: [0] };
     expect(ducked(resolveTracks(p), playPattern(p), 1, 0)).toBe(false);
   });
 });

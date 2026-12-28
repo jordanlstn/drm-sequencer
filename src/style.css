@@ -317,6 +317,9 @@ input.dens {
   border-color: var(--play);
   color: var(--play);
 }
+#duck button {
+  padding: 6px 10px;
+}
 #notes input {
   width: 54px;
 }
