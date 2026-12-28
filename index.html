@@ -45,6 +45,7 @@
         <button id="writeInAll" title="Make what the density sliders are playing the written pattern, and centre the sliders">Write in</button>
       </div>
       <div class="group right">
+        <button id="openFollows" title="See and change which drums follow which, or deal them out at random">Follows</button>
         <button id="rollAll" title="Roll new hits for every track that is not locked">Roll all</button>
         <button id="rollPage" title="Roll new hits for the 16 steps on screen, on every track that is not locked">Roll page</button>
         <button id="undoRoll" title="Put back what was there before the last roll or write-in">Undo</button>
@@ -156,6 +157,17 @@
       </div>
       <div class="bar" id="notes"></div>
     </section>
+
+    <dialog id="followDialog">
+      <p>Follows <span class="hint">— a follower copies another drum's hits, later by its offset</span></p>
+      <div id="followRows"></div>
+      <div class="bar">
+        <button id="followRandom" title="Deal out new follow links at random. Locked tracks are left alone.">Randomize</button>
+        <button id="followClear" title="Every track goes back to its own hits">Clear all</button>
+        <button id="followUndo">Undo</button>
+        <button id="followDone" class="primary">Done</button>
+      </div>
+    </dialog>
 
     <dialog id="dialog">
       <form method="dialog">

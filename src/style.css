@@ -351,6 +351,32 @@ dialog input[type='text'] {
   user-select: text;
   -webkit-user-select: text;
 }
+#followDialog {
+  min-width: 560px;
+}
+#followDialog::backdrop {
+  background: rgb(0 0 0 / 0.35); /* light, so the grid behind stays readable */
+}
+.frow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 6px;
+}
+.frow strong {
+  width: 84px;
+}
+.frow select {
+  width: 150px;
+}
+.frow.locked strong::after {
+  content: ' L';
+  font-size: 11px;
+  color: var(--play);
+}
+#followDialog .bar {
+  margin-top: 14px;
+}
 dialog .bar {
   justify-content: flex-end;
 }

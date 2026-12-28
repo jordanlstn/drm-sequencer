@@ -385,6 +385,44 @@ export function leadsTo(pattern: Pattern, from: number, target: number): boolean
   return false;
 }
 
+/**
+ * Deal out new follow links at random. `rng` returns 0..1.
+ * Locked tracks are left exactly as they are. Of the rest, at least one track with
+ * hits stays itself as a mother, some others stay themselves too, and the remainder
+ * each follow one of the mothers at a random offset. Mothers never follow anything,
+ * so no loops can form. With no hits anywhere there is nothing to follow, and the
+ * tracks come back unchanged.
+ */
+export function randomFollows(pattern: Pattern, rng: () => number): Track[] {
+  const tracks = pattern.tracks;
+  const pick = <T>(list: T[]) => list[Math.min(list.length - 1, Math.floor(rng() * list.length))];
+  const all = tracks.map((_, i) => i);
+  const free = all.filter((i) => !tracks[i].lock);
+  const mothers = all.filter((i) => tracks[i].lock && !isFollower(tracks[i], i) && hitCount(tracks[i]) > 0);
+  const playable = free.filter((i) => hitCount(tracks[i]) > 0);
+  if (!mothers.length && !playable.length) return tracks;
+
+  const staying = new Set<number>();
+  if (!mothers.length) {
+    const first = pick(playable);
+    mothers.push(first);
+    staying.add(first);
+  }
+  for (const i of free) {
+    if (staying.has(i) || rng() >= 0.4) continue;
+    staying.add(i);
+    if (hitCount(tracks[i]) > 0) mothers.push(i);
+  }
+
+  return tracks.map((t, i) => {
+    if (t.lock) return t;
+    if (staying.has(i)) return { ...t, follow: -1 };
+    const mother = pick(mothers);
+    const n = tracks[mother].length;
+    return { ...t, follow: mother, offset: n > 1 ? 1 + Math.min(n - 2, Math.floor(rng() * (n - 1))) : 0 };
+  });
+}
+
 /** Move a track's hits by `by` steps: a follower changes its offset, any other track is rotated. */
 export function shiftTrack(pattern: Pattern, index: number, by: number): Track {
   const t = pattern.tracks[index];

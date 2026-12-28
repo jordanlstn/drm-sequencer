@@ -10,12 +10,14 @@ import {
   ducked,
   playPattern,
   playTrack,
+  randomFollows,
   emptyPattern,
   nextName,
   emptyTrack,
   euclid,
   fromTemplate,
   hitCount,
+  isFollower,
   leadsTo,
   resolveTracks,
   shiftTrack,
@@ -265,6 +267,56 @@ describe('writeIn', () => {
   it('then sounds the same with the slider back at centre', () => {
     const t = { ...emptyTrack(16, 5), steps: parseRow('x.xox.x.x.xox.x.'), mode: 'echo' as const };
     for (const d of [0.3, 0.8, 1.4, 2]) expect(played(writeIn(t, d, 5), 1, 5)).toEqual(played(t, d, 5));
+  });
+});
+
+describe('randomFollows', () => {
+  // a small repeatable random source
+  const seeded = (seed: number) => () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 2 ** 32;
+  };
+  const base = () => fromTemplate(TEMPLATES[0]);
+
+  it('always leaves a mother with hits, and never chains or loops', () => {
+    for (let seed = 1; seed <= 200; seed++) {
+      const p = base();
+      p.tracks = randomFollows(p, seeded(seed));
+      const followers = p.tracks.filter((t, i) => isFollower(t, i));
+      expect(p.tracks.some((t, i) => !isFollower(t, i) && hitCount(t) > 0)).toBe(true);
+      for (const f of followers) {
+        const mother = p.tracks[f.follow];
+        expect(mother.follow).toBe(-1);
+        expect(hitCount(mother)).toBeGreaterThan(0);
+        expect(f.offset).toBeGreaterThanOrEqual(1);
+        expect(f.offset).toBeLessThan(mother.length);
+      }
+    }
+  });
+
+  it('actually links some tracks, differently for different rolls', () => {
+    const links = (seed: number) => {
+      const p = base();
+      return randomFollows(p, seeded(seed)).map((t) => `${t.follow}:${t.follow < 0 ? 0 : t.offset}`).join(' ');
+    };
+    expect(links(1)).toMatch(/[0-7]:/);
+    expect(new Set([1, 2, 3, 4, 5].map(links)).size).toBeGreaterThan(1);
+  });
+
+  it('leaves locked tracks alone', () => {
+    const p = base();
+    p.tracks[0] = { ...p.tracks[0], lock: true };
+    p.tracks[3] = { ...p.tracks[3], lock: true, follow: 0, offset: 5 };
+    for (let seed = 1; seed <= 50; seed++) {
+      const out = randomFollows(p, seeded(seed));
+      expect(out[0]).toBe(p.tracks[0]);
+      expect(out[3]).toBe(p.tracks[3]);
+    }
+  });
+
+  it('does nothing when no track has hits', () => {
+    const p = emptyPattern();
+    expect(randomFollows(p, seeded(7))).toBe(p.tracks);
   });
 });
 

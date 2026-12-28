@@ -21,6 +21,7 @@ import {
   nextName,
   normalizeProject,
   playPattern,
+  randomFollows,
   resolveTracks,
   rotate,
   setLength,
@@ -445,6 +446,69 @@ $('reshuffle').addEventListener('click', () => {
   editTrack(selected, (tr) => ({ ...tr, seed: 1 + Math.floor(Math.random() * 99999) }));
 });
 $('unshuffle').addEventListener('click', () => editTrack(selected, (tr) => ({ ...tr, seed: 0 })));
+
+// ---- follows editor --------------------------------------------------------
+
+const followDialog = $<HTMLDialogElement>('followDialog');
+
+function renderFollows() {
+  const p = pattern();
+  const tracks = resolveTracks(p);
+  $('followRows').innerHTML = p.tracks
+    .map((t, i) => {
+      const linked = isFollower(t, i);
+      const options = VOICES.map((v, j) => {
+        if (j === i) return '';
+        const chosen = linked && t.follow === j ? ' selected' : '';
+        return `<option value="${j}"${chosen}${leadsTo(p, j, i) ? ' disabled' : ''}>${v.name}</option>`;
+      }).join('');
+      return `<div class="frow${t.lock ? ' locked' : ''}">
+        <strong>${VOICES[i].name}</strong>
+        <select data-follow="${i}"><option value="-1">Nothing</option>${options}</select>
+        <div class="group"${linked ? '' : ' hidden'}>
+          <span>Offset</span>
+          <button data-step="-1" data-target="followOffset${i}">−</button>
+          <input id="followOffset${i}" data-offset="${i}" type="number" min="0" max="${tracks[i].length - 1}" value="${t.offset}" />
+          <button data-step="1" data-target="followOffset${i}">+</button>
+        </div>
+      </div>`;
+    })
+    .join('');
+  $<HTMLButtonElement>('followUndo').disabled = !rollHistory.length;
+}
+
+$('openFollows').addEventListener('click', () => {
+  renderFollows();
+  followDialog.showModal();
+});
+$('followDone').addEventListener('click', () => followDialog.close());
+
+$('followRows').addEventListener('change', (e) => {
+  const el = e.target as HTMLInputElement | HTMLSelectElement;
+  const tracks = pattern().tracks;
+  if (el.dataset.follow !== undefined) {
+    const i = Number(el.dataset.follow);
+    tracks[i] = { ...tracks[i], follow: Number(el.value) };
+  } else if (el.dataset.offset !== undefined) {
+    const i = Number(el.dataset.offset);
+    tracks[i] = { ...tracks[i], offset: clamp(Math.round(Number(el.value)) || 0, 0, MAX_STEPS - 1) };
+  } else return;
+  commit();
+  renderFollows();
+});
+
+$('followRandom').addEventListener('click', () => {
+  roll(() => (pattern().tracks = randomFollows(pattern(), Math.random)));
+  renderFollows();
+});
+$('followClear').addEventListener('click', () => {
+  roll(() => (pattern().tracks = pattern().tracks.map((t) => ({ ...t, follow: -1 }))));
+  renderFollows();
+});
+$('followUndo').addEventListener('click', () => {
+  $('undoRoll').click();
+  renderFollows();
+});
 
 // ---- tabs ------------------------------------------------------------------
 
