@@ -1,66 +1,84 @@
 # DRM Sequencer
 
-A drum-only step sequencer for the Vermona DRM1: eight fixed tracks, quick to sketch on, easy to rotate.
+A drum-only step sequencer for sketching beats quickly and turning a simple pattern into something that moves, without having to think hard about variation.
 
-This is the browser prototype. It plays the DRM1 over MIDI and has rough built-in drum sounds for sketching without the hardware.
+It was built for the Vermona DRM1 (eight drums, played over MIDI) and a touch-screen laptop, but it works with any drum machine that takes MIDI notes, or on its own with the built-in sounds.
 
-## Run
+It runs in the browser. Nothing is installed besides Node.
+
+## What it does
+
+- **Eight drum tracks**, up to 64 steps each, shown 16 steps (one bar) at a time across four pages.
+- **Three hit levels**: ghost, normal and accent.
+- **Density sliders**, one per drum and a master. Left thins the pattern out; right adds hits where that drum tends to want them. The drawn pattern is never changed unless you choose to keep the result.
+- **Randomize**: new hits for everything, for one page, or just for the **endings** of bars, with the biggest change at the end of bar 4.
+- **Follows**: a drum can copy another drum's hits a few steps later, and stay linked to it.
+- **Go quiet**: a drum can step aside whenever chosen other drums play.
+- **Undo** for every change, and a **?** help mode that explains anything you tap.
+- **Ableton Push 2** as a hands-on control surface (untested on hardware, see below).
+- **Crunch box**: a second page with a compressor and distortion for finding a crunchy drum sound.
+
+## Run it
+
+You need [Node.js](https://nodejs.org) 20 or newer.
 
 ```
 npm install
 npm run dev
 ```
 
-Open http://localhost:5173 in Chrome or Edge (Web MIDI is needed for the DRM1; Firefox and Safari will only play the built-in sounds).
+Open http://localhost:5173 in **Chrome or Edge**. Those are needed for MIDI; other browsers only play the built-in sounds.
 
-`npm test` runs the pattern logic tests. `npm run build` type-checks and builds.
+| Command | Does |
+|---|---|
+| `npm run dev` | Start the app with live reload |
+| `npm test` | Run the tests |
+| `npm run build` | Type-check and build into `dist/` |
 
-## Using it
+## First five minutes
 
-The screen is laid out for a touch-screen laptop (about 1440 x 900) and fits without scrolling:
+1. Press **Play** (or the space bar). A starter pattern plays with the built-in sounds.
+2. Tap or drag on the steps to draw hits. **Draw** at the top chooses ghost, normal or accent. Tapping a hit of the same level removes it.
+3. Move a drum's **density slider** left and right and listen.
+4. Tap **Randomize → Endings** a few times.
+5. Tap **?** and then anything you're unsure about.
 
-- **Top two rows** hold what you use while it plays: transport, pattern, draw level, pages, master density and the roll buttons.
-- **The grid** fills the middle. Each row has the drum's name, `M` (mute), 🎲 (randomize), ◀ ▶ and its density slider.
-- **Tabs under the grid** show one panel at a time. Track, Density and Randomize act on the selected track; Pattern and Setup are for everything else (naming, swing, lengths, MIDI, files). Tap the open tab again to close it, or tap **Bottom panel** (top right) to hide the tabs altogether, and the grid takes the room. **Row buttons** (next to it) hides the `M`, 🎲 and ◀ ▶ buttons on every row, leaving the name and density slider, so the steps get wider.
+Everything saves in the browser as you go. To keep patterns safe, or move them to another computer, use **Setup → Save project file**.
 
-- The layout is sized for a touch screen. Tap or drag along a track to draw hits at the level chosen under **Draw** (ghost, normal, accent). Tapping a hit that is already at that level removes it.
-- Per track: tap the name to select it, `M` mutes, ◀ ▶ rotate.
-- The bar under the grid edits the selected track: `Hits` spreads that many hits evenly, `Length` sets the track's own length (1 to 64) so tracks can loop against each other.
-- The grid shows 16 steps at a time. Longer patterns get pages (up to four). **Follow** keeps the playing page on screen; picking a page yourself turns Follow off so you can stay and edit.
-- **Density** sliders, one per track and a master: left of centre thins what plays (ghosts drop out first, accents last), right of centre adds ghost hits where that drum tends to want them (kick on off-beats, snare around the backbeat, hats towards 16ths), keeping clear of existing hits so it doesn't turn into rolls. The written pattern is never changed. Held-back hits show as outlines and added ones as dashed steps. **As written** puts everything back to centre. **Write in** does the opposite: what the sliders are playing becomes the written pattern, and the sliders return to centre (one for all tracks next to the master, one per track in the Density tab). Rolls can't be written as steps, so they are dropped. **Undo** takes a write-in back.
-- Under the track bar, each track has its own density settings:
-  - **Turning up adds**: ghost hits, echo (a quiet copy a set number of steps later, 1 to 8, then again at twice that), rolls (hits fire two or three times in their step), accents (hits get louder, nothing is added), or nothing.
-  - **Go quiet when these play**: tap one or more drums, and this track stays silent on steps where any of them plays.
-  - **New variation** changes which hits are added and which drop out first; **First variation** goes back to the standard placement.
-- **Follows** (in the track bar) links a track to another drum: it plays that drum's hits, later by **Offset** steps, and changes whenever that drum changes. A follower's row shows rounded steps and can't be drawn on; its ◀ ▶ buttons move the offset. Its own mute, density, mode and ducking still apply. Set Follows back to Nothing and the track's own steps return.
-- **Follows** in the second row opens an editor listing all eight tracks with what each follows and its offset. **Randomize** deals out new links (locked tracks are left alone, and at least one drum with hits stays a mother), **Clear all** unlinks everything, and **Undo** steps back.
-- **Randomize endings** (the **Endings** button in the second row, or per drum in the Randomize tab) keeps the groove and changes only how each bar ends: a few steps of the last beat in bars 1 to 3, and the last two beats of bar 4, where in-between notes are likelier so it reads as a fill. A one or two bar pattern is first repeated out to four bars. Tap again for different endings; Undo takes it back.
-- **Randomize**: each track has three sliders for how likely a hit is on quarter notes, off-beat 8ths and the 16ths between. **Randomize** replaces that track's hits with new random ones; **Randomize all** does every track except those with **Lock** on (marked `L`). **Roll page** does the same for only the 16 steps on screen, and the track's own **Roll page** does that for just the selected track. **Undo roll** steps back through earlier rolls. Density and Reshuffle then work on whatever was rolled.
-- **Move pages** ◀ ▶ shifts every page one place earlier or later, wrapping round, so page 1 can become page 4 in one tap.
-- **Double** repeats what is there into the next steps and doubles the length, for the whole pattern or just the selected track, so you can vary the second half. It stops at 64 steps.
-- Patterns are named and chosen from the **Pattern** dropdown. **Save as** keeps a copy under a new name, **New** adds an empty one, plus **Rename** and **Delete**.
-- Rotate all, swing, and four starting patterns.
-- Space starts and stops.
-- Under **MIDI and files**: pick the MIDI output and channel, set the note each DRM1 instrument listens to, turn the built-in sounds off, and save or open a project as JSON.
+## The screen
 
-Everything saves to the browser automatically.
+The whole app fits one screen with no scrolling.
 
-The default note numbers are placeholders. Set them to whatever your DRM1 has learned.
+- **Top bar**: play, tempo, pattern, draw level, and switches to hide the row buttons or the bottom panel when you want bigger steps.
+- **Second bar**: pages, master density, Follows, Randomize and Undo. These are the controls for use while it plays.
+- **Grid**: one row per drum, with its name, mute, randomize, move ◀ ▶, density slider and steps.
+- **Tabs at the bottom**: Track, Density and Randomize act on the selected drum. Pattern and Setup cover everything else.
 
-## Layout
+Step colours: amber is a hit (dim for ghost, bright for accent), a dashed outline is a hit density has added, a plain outline is one it is holding back, and a green outline is the step playing now.
 
-- `src/core/pattern.ts`: the pattern model and all edits (rotate, even spread, lengths, templates). No browser code, so it can move to a plugin unchanged in spirit.
-- `src/engine/`: scheduler, built-in sounds, MIDI out.
-- `src/main.ts`: the UI.
+## Features in more detail
 
-## Finding your way
+**Density.** Below the middle, the weakest hits drop out first (ghosts before accents). Above the middle, what gets added depends on the drum's mode, set in the Density tab: ghost hits, echoes a set number of steps later, repeats within a step, louder accents, or nothing. **New variation** changes which hits are chosen. **Keep this** turns what you hear into the drawn pattern and re-centres the sliders. **Reset** goes back to exactly what was drawn.
 
-- **?** (top right) is help mode: tap it, then tap any button, slider or step to read what it does. It also shows a key to the step colours.
-- **Undo** takes back any change, one step at a time: drawing, clearing, randomizing, sliders, tempo.
+**Randomize.** Each drum has three chances: hits on beats, on 8ths and on 16ths. **All** and **Page** roll new hits from those chances. **Endings** leaves the groove alone and changes only the end of each bar, a little in bars 1 to 3 and more in bar 4, where in-between notes are likelier so it reads as a fill. A one or two bar pattern is first repeated out to four bars. **Lock** protects a drum from all of these.
 
-## Push 2 (untested on hardware)
+**Follows.** A follower plays another drum's hits, later by its offset, and changes whenever that drum does. Its own hits are kept and return when it stops following. The **Follows** button opens an editor for all eight drums, with **Randomize** to deal the links out at random.
 
-Setup → **Connect Push 2**. Close Live first. Chrome asks for full MIDI control, which is needed to switch the Push to its User mode and set pad colours. Written from Ableton's published spec and checked only against a simulated Push.
+**Lengths and pages.** Every drum has its own length, so drums can loop against each other. **Double** repeats a drum or the whole pattern into the next steps. **Move page** ◀ ▶ shifts whole bars round, for when bar 1 sounds like it should come last. **Follow** keeps the playing page on screen.
+
+**Patterns.** Named, and chosen from the dropdown. Rename, copy, add, delete, or replace with one of four ready-made beats. One tempo is shared by every pattern.
+
+## MIDI
+
+In **Setup**: tap **Enable MIDI**, choose the output, and set the channel. Each drum has its own note number. The defaults are placeholders, so set them to match your drum machine.
+
+Timing uses time-stamped MIDI scheduled slightly ahead, so a busy screen does not delay notes. It has not been measured against hardware yet.
+
+## Push 2
+
+**Setup → Connect Push 2**, with Ableton Live closed. The browser asks for full MIDI control, which is needed to switch the Push to its User mode and set pad colours.
+
+This was written from Ableton's published interface manual and checked only against a simulated Push. It has not been tried on a real one.
 
 | Push 2 | Does |
 |---|---|
@@ -76,13 +94,33 @@ Setup → **Connect Push 2**. Close Live first. Chrome asks for full MIDI contro
 | Arrows ◀ ▶ / ▲ ▼ | Move the selected drum a step / select the drum above or below |
 | Play, Undo | Play/stop, undo the last change |
 
-Pad colours: amber = hit (dim ghost, bright accent), blue = added by density, dark red = thinned out, white = playhead. The Push's display is not used yet.
+The Push's display is not used yet.
 
-## Crunch box (a second page)
+## Crunch box
 
-`http://localhost:5173/crunch.html` is a separate experiment: a compressor and distortion for finding a crunchy drum sound by ear. Play the built-in test loop, an audio file, or the live input through it; pick a character (Tape, Tube, Clip, Sampler), the order, and five sliders. **Clean** (or the space bar) flips to the unprocessed sound, and **Match loudness** keeps the two equally loud. To hear the sequencer through it, turn on **Crunch box** in the sequencer's Setup tab and open the crunch page in a second window: its knobs change the sequencer's built-in sounds as you move them. The sound code is in `src/crunch/dsp.ts`, free of browser code so it can move into a plugin.
+http://localhost:5173/crunch.html is a separate page: a compressor and a distortion, in either order, for finding a crunchy drum sound by ear.
+
+- **Sources**: a built-in test loop, an audio file, or the live audio input.
+- **Character**: Tape, Tube, Clip, or Sampler (an old 12-bit sampler).
+- **Sliders**: Drive, Squash, Pump, Tone, Mix.
+- **Clean** (or the space bar) flips to the unprocessed sound. **Match loudness** keeps the two equally loud, so louder doesn't pass for better.
+
+To hear the sequencer through it, turn on **Crunch box** in the sequencer's Setup tab and open the crunch page in a second window. Its knobs then shape the sequencer's built-in sounds live.
+
+## How the code is laid out
+
+| Path | What it is |
+|---|---|
+| `src/core/pattern.ts` | The pattern model and every edit. No browser code, so it can be carried into a plugin. |
+| `src/engine/` | Scheduler, built-in sounds, MIDI out, Push 2. |
+| `src/main.ts` | The sequencer's interface. |
+| `src/crunch/` | The crunch box. `dsp.ts` is the sound code, also free of browser code. |
+
+Built with TypeScript and Vite, with no framework. Tests use Vitest.
 
 ## Not built yet
 
-- **VST3 plugin**, so the sequencer runs inside the DAW and follows its transport while the DRM1's outputs record as separate tracks. The plan is to reuse this UI and pattern format.
-- **Octatrack handoff**, so patterns sketched here can be played from the Octatrack's MIDI tracks. Approach undecided.
+- A standalone desktop app, with the Push 2's display.
+- A plugin version that runs inside a DAW.
+- A way to hand patterns to an Elektron Octatrack.
+- Clock sync to other gear.
