@@ -558,6 +558,15 @@ dialog .bar {
   margin-top: 8px;
 }
 
+/* a repeat of a shorter drum: it plays, but it is a copy of an earlier step */
+.cell.rep {
+  opacity: 0.45;
+  border-style: dashed;
+}
+.cell.rep.ph {
+  opacity: 1;
+}
+
 /* The second bar is two lines: pages and density, then versions and the actions. */
 #perform {
   flex-direction: column;

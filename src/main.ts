@@ -250,7 +250,8 @@ function showPlayhead() {
   paintPush();
   if (shownStep < 0) return;
   resolveTracks(pattern()).forEach((t, i) => {
-    document.querySelector(`.cell[data-t="${i}"][data-s="${shownStep % t.length}"]`)?.classList.add('ph');
+    // a short drum can have the same step on screen more than once
+    document.querySelectorAll(`.cell[data-t="${i}"][data-s="${shownStep % t.length}"]`).forEach((c) => c.classList.add('ph'));
   });
 }
 
@@ -294,17 +295,21 @@ function cellsHtml(tracks: Track[], i: number, plays: TrackPlay[]): string {
   const t = tracks[i];
   const first = page * PAGE;
   const play = plays[i];
-  const shown = clamp(t.length - first, 0, PAGE);
+  // A drum shorter than the longest one keeps looping, so later pages show its
+  // repeats, dimmed. Tapping a repeat changes the step it is a copy of.
+  const shown = clamp(Math.max(...tracks.map((x) => x.length)) - first, 0, PAGE);
   return Array.from({ length: shown }, (_, k) => {
-    const s = first + k;
+    const at = first + k;
+    const s = at % t.length;
     const wrote = t.steps[s];
-    const sounds = ducked(tracks, plays, i, s) ? 0 : play.levels[s];
+    const sounds = ducked(tracks, plays, i, at) ? 0 : play.levels[s];
     let cls = `l${wrote}`;
     if (wrote && !sounds) cls += ' cut';
     else if (!wrote && sounds) cls += ' add';
     else if (sounds > wrote) cls = `l${sounds} up`;
     if (sounds && play.rolls[s] > 1) cls += ' roll';
-    if (Math.floor(s / 4) % 2) cls += ' alt';
+    if (Math.floor(at / 4) % 2) cls += ' alt';
+    if (at >= t.length) cls += ' rep';
     return `<div class="cell ${cls}" data-t="${i}" data-s="${s}"></div>`;
   }).join('');
 }
