@@ -137,6 +137,14 @@ export interface Pattern {
   /** Master density, 0..2. Shifts every track's density by (this - 1). */
   density: number;
   tracks: Track[];
+  /**
+   * Versions A to D of this pattern, or empty when none have been made. `tracks` is
+   * always the version being played and edited; its own slot here is out of date
+   * until another version is switched to.
+   */
+  versions: Track[][];
+  /** Which version `tracks` is, 0..3. */
+  version: number;
 }
 
 export interface Project {
@@ -169,7 +177,7 @@ export function emptyTrack(length = 16, voice = -1): Track {
 }
 
 export function emptyPattern(name = 'Pattern 1', length = 16): Pattern {
-  return { name, density: 1, tracks: VOICES.map((_, i) => emptyTrack(length, i)) };
+  return { name, density: 1, tracks: VOICES.map((_, i) => emptyTrack(length, i)), versions: [], version: 0 };
 }
 
 /** First unused "Pattern N" style name, counting up from `from`. */
@@ -499,6 +507,158 @@ export function ducked(tracks: Track[], plays: TrackPlay[], voice: number, step:
   });
 }
 
+// ---- versions ---------------------------------------------------------------
+
+/** A pattern can have four versions: A is the one that was drawn, B to D are made from it. */
+export const VERSIONS = 4;
+export const VERSION_NAMES = ['A', 'B', 'C', 'D'];
+/** What each version is, in a word, for the buttons. */
+export const VERSION_KINDS = ['yours', 'less', 'twist', 'more'];
+
+/** Version A's tracks: what B to D are made from. */
+export function sourceTracks(pattern: Pattern): Track[] {
+  return pattern.versions.length && pattern.version !== 0 ? pattern.versions[0] : pattern.tracks;
+}
+
+/** Put another version in `tracks`, keeping the one that was there. */
+export function switchVersion(pattern: Pattern, to: number): Pattern {
+  if (!pattern.versions.length || to === pattern.version || !pattern.versions[to]) return pattern;
+  const versions = pattern.versions.slice();
+  versions[pattern.version] = pattern.tracks;
+  return { ...pattern, versions, tracks: versions[to], version: to };
+}
+
+type Rng = () => number;
+const pickFrom = <T>(list: T[], rng: Rng) => list[Math.min(list.length - 1, Math.floor(rng() * list.length))];
+/** Drums that can be heard: not muted, and with hits once follows are worked out. */
+const heard = (tracks: Track[]) => {
+  const resolved = resolveTracks({ name: '', density: 1, tracks, versions: [], version: 0 });
+  return tracks.map((t, i) => !t.mute && hitCount(resolved[i]) > 0);
+};
+/** Unlocked drums with hits of their own, the ones whose steps a move may rewrite. */
+const ownVoices = (tracks: Track[]) =>
+  tracks.map((_, i) => i).filter((i) => !tracks[i].lock && !isFollower(tracks[i], i) && hitCount(tracks[i]) > 0);
+
+/** Strip: one or two of the drums that can be heard drop out. Always leaves something playing. */
+function stripMove(tracks: Track[], rng: Rng): Track[] {
+  const on = heard(tracks);
+  const playing = on.filter(Boolean).length;
+  const free = tracks.map((_, i) => i).filter((i) => on[i] && !tracks[i].lock);
+  const out = tracks.slice();
+  for (let n = Math.min(playing >= 5 ? 2 : 1, playing - 1); n > 0 && free.length; n--) {
+    const i = free.splice(Math.min(free.length - 1, Math.floor(rng() * free.length)), 1)[0];
+    out[i] = { ...out[i], mute: true };
+  }
+  return out;
+}
+
+/** Shift: one drum slides a step or two against the rest. The kick is the last choice. */
+function shiftMove(tracks: Track[], rng: Rng, skip: number[] = []): Track[] {
+  const on = heard(tracks);
+  const free = tracks.map((_, i) => i).filter((i) => on[i] && !tracks[i].lock && !skip.includes(i));
+  const pool = free.some((i) => i !== 0) ? free.filter((i) => i !== 0) : free;
+  if (!pool.length) return tracks;
+  const i = pickFrom(pool, rng);
+  const by = pickFrom([-2, -1, 1, 2], rng);
+  const out = tracks.slice();
+  out[i] = shiftTrack({ name: '', density: 1, tracks, versions: [], version: 0 }, i, by);
+  return out;
+}
+
+/** Swap: two drums trade rhythms. The kick and the hats never trade with each other. */
+function swapMove(tracks: Track[], rng: Rng): { tracks: Track[]; swapped: number[] } {
+  const own = ownVoices(tracks);
+  const hat = (i: number) => i === 5 || i === 6;
+  const pairs: [number, number][] = [];
+  for (const a of own) for (const b of own) if (a < b && !(a === 0 && hat(b))) pairs.push([a, b]);
+  if (!pairs.length) return { tracks, swapped: [] };
+  const [a, b] = pickFrom(pairs, rng);
+  const out = tracks.slice();
+  out[a] = { ...tracks[a], steps: tracks[b].steps, length: tracks[b].length };
+  out[b] = { ...tracks[b], steps: tracks[a].steps, length: tracks[a].length };
+  return { tracks: out, swapped: [a, b] };
+}
+
+/**
+ * Answer: the first half stays as drawn and the second half replies. A drum is first
+ * repeated to twice its length where there is room, then in its second half some hits
+ * drop out and some move a step or two into a gap. Hits on the bar line stay.
+ */
+function answerMove(tracks: Track[], rng: Rng): Track[] {
+  const own = ownVoices(tracks);
+  return tracks.map((track, v) => {
+    if (!own.includes(v)) return track;
+    const t = doubleTrack(track);
+    const half = Math.floor(t.length / 2);
+    const steps = t.steps.slice();
+    for (let i = half; i < t.length; i++) {
+      if (!t.steps[i] || i % 16 === 0) continue;
+      const r = rng();
+      if (r < 0.25) steps[i] = 0;
+      else if (r < 0.55) {
+        const to = i + pickFrom([-2, -1, 1, 2], rng);
+        if (to >= half && to < t.length && !steps[to]) {
+          steps[to] = steps[i];
+          steps[i] = 0;
+        }
+      }
+    }
+    return { ...t, steps };
+  });
+}
+
+/** Push: ghost hits in the gaps, where each drum likes them, and more in the last beat of a bar. */
+function pushMove(tracks: Track[], rng: Rng): Track[] {
+  const own = ownVoices(tracks);
+  return tracks.map((t, v) => {
+    if (!own.includes(v)) return t;
+    const profile = ADD_PROFILES[v] ?? DEFAULT_PROFILE;
+    const steps = t.steps.slice();
+    for (let i = 0; i < t.length; i++) {
+      if (t.steps[i]) continue;
+      const crowded = profile.apart > 0 && (t.steps[(i + 1) % t.length] > 0 || t.steps[(i - 1 + t.length) % t.length] > 0);
+      const chance = profile.want[i % 16] * profile.most * (i % 16 >= 12 ? 1.5 : 0.7) * (crowded ? 0.4 : 1);
+      if (rng() < chance) steps[i] = i % 2 === 0 && rng() < 0.3 ? 2 : 1;
+    }
+    return { ...t, steps };
+  });
+}
+
+/**
+ * A new take on version B, C or D (`slot` 1 to 3), made from version A. `rng` returns 0..1.
+ *  - B, less: drums drop out, and sometimes one shifts
+ *  - C, twist: two drums trade rhythms and another shifts
+ *  - D, more: the second half answers the first, with ghost hits in the gaps
+ * Locked drums are never changed.
+ */
+export function makeVersion(pattern: Pattern, slot: number, rng: Rng): Track[] {
+  const from = sourceTracks(pattern);
+  if (slot === 1) {
+    const stripped = stripMove(from, rng);
+    return rng() < 0.5 ? shiftMove(stripped, rng) : stripped;
+  }
+  if (slot === 2) {
+    const { tracks, swapped } = swapMove(from, rng);
+    const shifted = shiftMove(tracks, rng, swapped);
+    return swapped.length ? shifted : shiftMove(shifted, rng);
+  }
+  return pushMove(answerMove(from, rng), rng);
+}
+
+/** Make, or make again, versions B to D from version A. The version being played stays the same one. */
+export function makeVersions(pattern: Pattern, rng: Rng): Pattern {
+  const a = sourceTracks(pattern);
+  const base = { ...pattern, tracks: a, version: 0 };
+  const versions = [a, makeVersion(base, 1, rng), makeVersion(base, 2, rng), makeVersion(base, 3, rng)];
+  const version = pattern.versions.length ? pattern.version : 0;
+  return { ...pattern, versions, version, tracks: versions[version] };
+}
+
+/** Go back to one version: the one being played is kept and the others are thrown away. */
+export function dropVersions(pattern: Pattern): Pattern {
+  return { ...pattern, versions: [], version: 0 };
+}
+
 // ---- starting points -------------------------------------------------------
 
 export interface Template {
@@ -573,6 +733,35 @@ export function fromTemplate(t: Template): Pattern {
       const row = t.rows[v.id];
       return row ? { ...emptyTrack(row.length, i), steps: parseRow(row) } : emptyTrack(16, i);
     }),
+    versions: [],
+    version: 0,
+  };
+}
+
+/** Coerce one stored track into a valid one. `t` is its index in VOICES. */
+function normalizeTrack(tr: Partial<Track> | undefined, t: number): Track {
+  const steps = new Array<Level>(MAX_STEPS).fill(0);
+  if (Array.isArray(tr?.steps)) {
+    tr.steps.slice(0, MAX_STEPS).forEach((s, i) => (steps[i] = clamp(Number(s) | 0, 0, 3) as Level));
+  }
+  return {
+    steps,
+    length: clamp(Number(tr?.length) || 16, 1, MAX_STEPS),
+    mute: !!tr?.mute,
+    density: densityOr1(tr?.density),
+    mode: MODES.some((m) => m.id === tr?.mode) ? tr!.mode! : 'ghosts',
+    echo: clamp(Number(tr?.echo) | 0 || 3, 1, ECHO_MAX),
+    seed: clamp(Number(tr?.seed) | 0, 0, 1e6),
+    dice: {
+      q: chanceOr(tr?.dice?.q, DICE_DEFAULTS[t].q),
+      e: chanceOr(tr?.dice?.e, DICE_DEFAULTS[t].e),
+      s: chanceOr(tr?.dice?.s, DICE_DEFAULTS[t].s),
+    },
+    lock: !!tr?.lock,
+    follow: voiceOr(tr?.follow, t),
+    offset: clamp(Number(tr?.offset) | 0, 0, MAX_STEPS - 1),
+    // older projects stored a single track here
+    duck: [...new Set([tr?.duck].flat().map((d) => voiceOr(d, t)))].filter((d) => d >= 0).sort(),
   };
 }
 
@@ -587,32 +776,12 @@ export function normalizeProject(raw: unknown): Project {
     name:
       typeof pat?.name === 'string' && pat.name.trim() ? pat.name.trim().slice(0, NAME_MAX) : `Pattern ${p + 1}`,
     density: densityOr1(pat?.density),
-    tracks: VOICES.map((_, t) => {
-      const tr = pat?.tracks?.[t];
-      const steps = new Array<Level>(MAX_STEPS).fill(0);
-      if (Array.isArray(tr?.steps)) {
-        tr.steps.slice(0, MAX_STEPS).forEach((s, i) => (steps[i] = clamp(Number(s) | 0, 0, 3) as Level));
-      }
-      return {
-        steps,
-        length: clamp(Number(tr?.length) || 16, 1, MAX_STEPS),
-        mute: !!tr?.mute,
-        density: densityOr1(tr?.density),
-        mode: MODES.some((m) => m.id === tr?.mode) ? tr!.mode! : 'ghosts',
-        echo: clamp(Number(tr?.echo) | 0 || 3, 1, ECHO_MAX),
-        seed: clamp(Number(tr?.seed) | 0, 0, 1e6),
-        dice: {
-          q: chanceOr(tr?.dice?.q, DICE_DEFAULTS[t].q),
-          e: chanceOr(tr?.dice?.e, DICE_DEFAULTS[t].e),
-          s: chanceOr(tr?.dice?.s, DICE_DEFAULTS[t].s),
-        },
-        lock: !!tr?.lock,
-        follow: voiceOr(tr?.follow, t),
-        offset: clamp(Number(tr?.offset) | 0, 0, MAX_STEPS - 1),
-        // older projects stored a single track here
-        duck: [...new Set([tr?.duck].flat().map((d) => voiceOr(d, t)))].filter((d) => d >= 0).sort(),
-      };
-    }),
+    tracks: VOICES.map((_, t) => normalizeTrack(pat?.tracks?.[t], t)),
+    versions:
+      Array.isArray(pat?.versions) && pat.versions.length === VERSIONS
+        ? pat.versions.map((v) => VOICES.map((_, t) => normalizeTrack(v?.[t], t)))
+        : [],
+    version: Array.isArray(pat?.versions) && pat.versions.length === VERSIONS ? clamp(Number(pat?.version) | 0, 0, VERSIONS - 1) : 0,
   }));
   let current = clamp(Number(r.current) | 0, 0, Math.max(0, patterns.length - 1));
 

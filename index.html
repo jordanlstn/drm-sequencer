@@ -32,6 +32,7 @@
     </header>
 
     <section class="bar" id="perform">
+      <div class="line">
       <div class="group" id="pageGroup">
         <span>Page</span>
         <div class="group" id="pages"></div>
@@ -42,12 +43,19 @@
           <button id="pagesR" title="Move every page one place later; the last becomes the first">▶</button>
         </div>
       </div>
-      <button id="doubleAll" title="Copies what is there into new pages after it and doubles the length: one page becomes two, two become four. Stops at four pages.">Duplicate page</button>
       <div class="group" id="densityGroup">
         <span>Density</span>
         <input id="density" class="dens" type="range" min="0" max="2" step="0.02" title="Density for every drum at once. Left thins the pattern out, right adds hits. The middle mark plays the pattern exactly as drawn." />
         <button id="densityReset" title="Put every density slider back to the middle, so the pattern plays exactly as drawn.">Reset</button>
         <button id="writeInAll" title="Keep what the density sliders are playing now: it becomes the drawn pattern, and the sliders go back to the middle.">Keep this</button>
+      </div>
+      </div>
+      <div class="line">
+      <button id="doubleAll" title="Copies what is there into new pages after it and doubles the length: one page becomes two, two become four. Stops at four pages.">Duplicate page</button>
+      <div class="group" id="versionGroup" title="Four versions of this pattern. A is the one you drew; B, C and D are made from it. Each can be edited like any pattern.">
+        <span>Version</span>
+        <div class="group" id="versions"></div>
+        <button id="versionMake"></button>
       </div>
       <div class="group right" id="actionGroup">
         <button id="openFollows" title="See and change which drums copy which, or deal the links out at random.">Follows</button>
@@ -58,6 +66,7 @@
           <button id="rollEnds" title="Randomize endings: keeps the groove and changes how each bar ends, most of all the end of bar 4. A one or two bar pattern is first repeated out to four bars. Tap again for different endings.">Endings</button>
         </div>
         <button id="undoRoll" title="Take back the last change. Works for anything: drawing, clearing, randomizing, sliders.">Undo</button>
+      </div>
       </div>
     </section>
 
@@ -149,6 +158,7 @@
         <input id="allLen" type="number" min="1" max="64" />
         <button data-step="1" data-target="allLen">+</button>
       </div>
+      <button id="versionDrop" title="Go back to a single version: the one playing now is kept, the other three are thrown away. Undo brings them back.">Remove versions</button>
       <button id="clearAll" title="Remove every hit in this pattern. Undo brings them back.">Clear pattern</button>
     </section>
 

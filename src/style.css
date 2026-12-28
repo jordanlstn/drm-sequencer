@@ -558,30 +558,48 @@ dialog .bar {
   margin-top: 8px;
 }
 
-/* When the second bar needs two lines anyway, lay them out on purpose:
-   Duplicate page sits under the page buttons, the actions stay on the right. */
-@media (min-width: 1040px) and (max-width: 1300px) {
-  #perform {
-    display: grid;
-    grid-template-columns: auto 1fr;
-    grid-template-areas:
-      'pages density'
-      'dup actions';
+/* The second bar is two lines: pages and density, then versions and the actions. */
+#perform {
+  flex-direction: column;
+  align-items: stretch;
+  flex-wrap: nowrap;
+}
+#perform .line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: inherit;
+}
+#doubleAll {
+  margin-left: 38px; /* lines up under page 1 */
+}
+#versions button {
+  min-width: 64px;
+}
+#versions small {
+  margin-left: 6px;
+  font-size: 12px;
+  opacity: 0.7;
+}
+/* chosen, and waiting for the next bar to start */
+#versions button.queued {
+  border-color: var(--play);
+  color: var(--play);
+  animation: queued 0.5s steps(2, start) infinite;
+}
+@keyframes queued {
+  to {
+    opacity: 0.55;
   }
-  #pageGroup {
-    grid-area: pages;
-  }
-  #densityGroup {
-    grid-area: density;
-    justify-self: start;
-  }
+}
+@media (max-width: 1100px) {
   #doubleAll {
-    grid-area: dup;
-    justify-self: start;
-    margin-left: 38px; /* lines up under page 1 */
+    margin-left: 0;
   }
-  #actionGroup {
-    grid-area: actions;
-    justify-self: end;
+  #versions small {
+    display: none;
+  }
+  #versions button {
+    min-width: var(--tap);
   }
 }

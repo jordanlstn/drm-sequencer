@@ -11,6 +11,11 @@ import {
   playPattern,
   playTrack,
   randomFollows,
+  makeVersion,
+  makeVersions,
+  switchVersion,
+  dropVersions,
+  sourceTracks,
   varyEndings,
   emptyPattern,
   nextName,
@@ -28,6 +33,7 @@ import {
   played,
   rotate,
   setLength,
+  type Track,
 } from './pattern';
 
 const row = (t: { steps: number[]; length: number }) => t.steps.slice(0, t.length).join('');
@@ -474,5 +480,110 @@ describe('templates and loading', () => {
     expect(p.patterns[0].tracks[0].length).toBe(MAX_STEPS);
     expect(p.patterns[0].tracks[0].steps.slice(0, 2)).toEqual([3, 0]);
     expect(normalizeProject(null)).toEqual(defaultProject());
+  });
+});
+
+describe('versions', () => {
+  const seeded = (seed: number) => () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 2 ** 32;
+  };
+  const base = () => fromTemplate(TEMPLATES[0]);
+  const heard = (p: { tracks: Track[] }) =>
+    resolveTracks({ ...base(), tracks: p.tracks }).filter((t) => !t.mute && hitCount(t) > 0).length;
+
+  it('makes B, C and D and leaves A exactly as drawn', () => {
+    for (let seed = 1; seed <= 100; seed++) {
+      const p = base();
+      const made = makeVersions(p, seeded(seed));
+      expect(made.versions).toHaveLength(4);
+      expect(made.version).toBe(0);
+      expect(made.tracks).toEqual(p.tracks);
+      expect(made.versions[0]).toEqual(p.tracks);
+    }
+  });
+
+  it('B has fewer drums playing but never none', () => {
+    for (let seed = 1; seed <= 100; seed++) {
+      const b = makeVersion(base(), 1, seeded(seed));
+      expect(heard({ tracks: b })).toBeLessThan(heard(base()));
+      expect(heard({ tracks: b })).toBeGreaterThan(0);
+    }
+  });
+
+  it('C keeps every hit, only on other drums or other steps', () => {
+    const count = (tracks: Track[]) => tracks.reduce((n, t) => n + hitCount(t), 0);
+    for (let seed = 1; seed <= 100; seed++) {
+      const p = base();
+      const c = makeVersion(p, 2, seeded(seed));
+      expect(count(c)).toBe(count(p.tracks));
+      expect(c).not.toEqual(p.tracks);
+      // the kick never ends up with a hat rhythm
+      expect(c[0].steps).not.toEqual(p.tracks[5].steps);
+      expect(c[0].steps).not.toEqual(p.tracks[6].steps);
+    }
+  });
+
+  it('D repeats the pattern, keeps the first half, and changes the second', () => {
+    for (let seed = 1; seed <= 100; seed++) {
+      const p = base();
+      const d = makeVersion(p, 3, seeded(seed));
+      expect(d[0].length).toBe(32);
+      // every drawn hit is still there in the first half
+      p.tracks.forEach((t, v) => {
+        for (let i = 0; i < t.length; i++) if (t.steps[i]) expect(d[v].steps[i]).toBe(t.steps[i]);
+      });
+      // bar lines keep their hits in the second half
+      expect(d[0].steps[16]).toBe(p.tracks[0].steps[0]);
+      expect(d.some((t, v) => t.steps.slice(16, 32).join() !== p.tracks[v].steps.slice(0, 16).join())).toBe(true);
+    }
+  });
+
+  it('never changes a locked drum, and gives a different take each time', () => {
+    const p = base();
+    p.tracks = p.tracks.map((t) => ({ ...t, lock: true }));
+    for (const slot of [1, 2, 3]) expect(makeVersion(p, slot, seeded(slot))).toEqual(p.tracks);
+    const takes = new Set([1, 2, 3, 4, 5, 6].map((seed) => JSON.stringify(makeVersion(base(), 2, seeded(seed)))));
+    expect(takes.size).toBeGreaterThan(2);
+  });
+
+  it('switches version, keeps edits to each, and survives saving', () => {
+    let p = makeVersions(base(), seeded(7));
+    const b = p.versions[1];
+    p = switchVersion(p, 1);
+    expect(p.version).toBe(1);
+    expect(p.tracks).toEqual(b);
+    p.tracks = p.tracks.map((t, i) => (i === 2 ? { ...t, steps: t.steps.map(() => 2 as const) } : t));
+    const edited = p.tracks;
+    p = switchVersion(p, 0);
+    expect(p.tracks).toEqual(base().tracks);
+    expect(sourceTracks(switchVersion(p, 3))).toEqual(base().tracks);
+    p = switchVersion(p, 1);
+    expect(p.tracks).toEqual(edited);
+    const loaded = normalizeProject(JSON.parse(JSON.stringify({ ...defaultProject(), patterns: [p] }))).patterns[0];
+    expect(loaded.version).toBe(1);
+    expect(loaded.tracks).toEqual(edited);
+    expect(loaded.versions[0]).toEqual(base().tracks);
+  });
+
+  it('makes B to D again from A whichever version is playing, and can drop them', () => {
+    let p = switchVersion(makeVersions(base(), seeded(3)), 2);
+    const again = makeVersions(p, seeded(4));
+    expect(again.version).toBe(2);
+    expect(again.versions[0]).toEqual(base().tracks);
+    expect(again.tracks).toEqual(again.versions[2]);
+    p = dropVersions(p);
+    expect(p.versions).toEqual([]);
+    expect(p.version).toBe(0);
+    expect(switchVersion(p, 2)).toBe(p);
+  });
+
+  it('opens projects saved before versions existed', () => {
+    const old = JSON.parse(JSON.stringify(defaultProject()));
+    delete old.patterns[0].versions;
+    delete old.patterns[0].version;
+    const p = normalizeProject(old).patterns[0];
+    expect(p.versions).toEqual([]);
+    expect(p.version).toBe(0);
   });
 });

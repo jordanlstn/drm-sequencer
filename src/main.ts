@@ -27,6 +27,12 @@ import {
   setLength,
   shiftTrack,
   varyEndings,
+  VERSION_KINDS,
+  VERSION_NAMES,
+  dropVersions,
+  makeVersion,
+  makeVersions,
+  switchVersion,
   type Level,
   type Mode,
   type TrackPlay,
@@ -92,6 +98,21 @@ function save(gesture = '') {
   localStorage.setItem(STORAGE_KEY, now);
 }
 
+/** Keep a change that isn't worth an undo step of its own, such as switching version. */
+function persist() {
+  savedState = JSON.stringify(project);
+  localStorage.setItem(STORAGE_KEY, savedState);
+}
+
+// Versions. A switch asked for while playing waits for the next bar, so it lands in time.
+let pendingVersion = -1;
+let redraw = false; // set from the scheduler; the next frame draws
+function showVersion(to: number) {
+  pendingVersion = -1;
+  project.patterns[project.current] = switchVersion(pattern(), to);
+  persist();
+}
+
 function commit(gesture = '') {
   save(gesture);
   render();
@@ -101,6 +122,7 @@ function undo() {
   const before = undoStack.pop();
   if (before === undefined) return;
   project = normalizeProject(JSON.parse(before));
+  pendingVersion = -1;
   savedState = before;
   lastGesture = '';
   localStorage.setItem(STORAGE_KEY, before);
@@ -180,7 +202,13 @@ function ensureAudio() {
     const audio = ctx;
     scheduler = new Scheduler(audio, {
       project: () => project,
-      step: (step, time) => playhead.push({ step, time }),
+      step: (step, time) => {
+        if (pendingVersion >= 0 && step % 16 === 0) {
+          showVersion(pendingVersion);
+          redraw = true;
+        }
+        playhead.push({ step, time });
+      },
       trig: (voice, velocity, time) => {
         if (project.preview) synth!.trigger(voice, velocity, time);
         const at = performance.now() + (time - audio.currentTime) * 1000;
@@ -227,6 +255,10 @@ function showPlayhead() {
 }
 
 function frame() {
+  if (redraw) {
+    redraw = false;
+    render();
+  }
   if (ctx && scheduler?.playing) {
     let changed = false;
     while (playhead.length && playhead[0].time <= ctx.currentTime) {
@@ -393,6 +425,25 @@ function render() {
         `<button data-page="${i}" class="${i === page ? 'on' : ''}"${i < pages ? '' : ' disabled'} title="Page ${i + 1}: steps ${i * PAGE + 1} to ${(i + 1) * PAGE}. Amber is the page on screen; a green outline is the page playing now.${i < pages ? '' : ' Greyed out because no drum is that long yet.'}">${i + 1}</button>`,
     )
     .join('');
+  const made = p.versions.length > 0;
+  $('versions').innerHTML = VERSION_NAMES.map((name, i) => {
+    const state = i === p.version ? 'on' : i === pendingVersion ? 'queued' : '';
+    const what = i === 0 ? 'the pattern as you drew it' : ['', 'some drums drop out', 'two drums trade rhythms and one shifts', 'busier, and the second half answers the first'][i];
+    const title = made
+      ? `Version ${name}: ${what}. While playing, the switch waits for the next bar so it lands in time.`
+      : i === 0
+        ? 'Version A: the pattern as you drew it. Tap Make variations to get B, C and D.'
+        : `Version ${name}: ${what}. Tap Make variations first.`;
+    return `<button data-version="${i}" class="${state}"${made || i === 0 ? '' : ' disabled'} title="${title}">${name}<small>${VERSION_KINDS[i]}</small></button>`;
+  }).join('');
+  const make = $<HTMLButtonElement>('versionMake');
+  make.textContent = !made ? 'Make variations' : p.version === 0 ? 'Remake B C D' : 'New take';
+  make.title = !made
+    ? 'Makes three variations of this pattern. B has drums dropping out, C has drums trading rhythms and shifting, D is busier with an answering second half. Your pattern stays as version A. Locked drums are never changed.'
+    : p.version === 0
+      ? 'Throws away B, C and D and makes three new ones from A. Undo brings the old ones back.'
+      : `A different take on version ${VERSION_NAMES[p.version]}, made from A. Only this version changes. Undo brings the old one back.`;
+  $<HTMLButtonElement>('versionDrop').disabled = !made;
   $('follow').classList.toggle('on', follow);
   $<HTMLButtonElement>('pagesL').disabled = $<HTMLButtonElement>('pagesR').disabled = pages < 2;
   $<HTMLInputElement>('midiCh').value = String(project.midi.channel);
@@ -854,6 +905,7 @@ function ask(title: string, name: string | null, ok: string): Promise<string | n
 }
 
 function openPattern(index: number) {
+  pendingVersion = -1;
   project.current = index;
   page = 0;
   commit();
@@ -933,7 +985,35 @@ $('follow').addEventListener('click', () => {
   if (follow && playPage() >= 0) page = playPage();
   render();
 });
+$('versions').addEventListener('click', (e) => {
+  const v = (e.target as HTMLElement).closest<HTMLElement>('[data-version]')?.dataset.version;
+  if (v === undefined || !pattern().versions.length) return;
+  const to = Number(v);
+  if (to === pattern().version || to === pendingVersion) pendingVersion = -1; // tap again to call it off
+  else if (scheduler?.playing) pendingVersion = to;
+  else showVersion(to);
+  render();
+});
+$('versionMake').addEventListener('click', () => {
+  const p = pattern();
+  if (!p.versions.length || p.version === 0) project.patterns[project.current] = makeVersions(p, Math.random);
+  else {
+    // a take can come out the same as the last one; try again so the button always does something
+    const before = JSON.stringify(p.tracks);
+    for (let tries = 0; tries < 8; tries++) {
+      p.tracks = makeVersion(p, p.version, Math.random);
+      if (JSON.stringify(p.tracks) !== before) break;
+    }
+  }
+  commit();
+});
+$('versionDrop').addEventListener('click', () => {
+  pendingVersion = -1;
+  project.patterns[project.current] = dropVersions(pattern());
+  commit();
+});
 $('clearAll').addEventListener('click', () => {
+  pendingVersion = -1;
   project.patterns[project.current] = emptyPattern(pattern().name);
   commit();
 });
