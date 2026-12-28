@@ -178,7 +178,7 @@ input.dens {
   background: linear-gradient(var(--dim), var(--dim)) center / 2px 26px no-repeat;
 }
 #density {
-  width: 200px;
+  width: 170px;
 }
 
 /* ---- grid ---- */
@@ -302,13 +302,132 @@ input.dens {
   opacity: 0.35;
 }
 
+/* the line above the rows: what the sliders are, and where the beats fall */
+.row.head {
+  flex: 0 0 auto;
+  min-height: 0;
+  align-items: end;
+  font-size: 11px;
+  color: var(--dim);
+}
+.row.head .name,
+.row.head .mini {
+  padding: 0;
+}
+.denshead {
+  width: 120px;
+  margin: 0 2px; /* sliders carry the same margin */
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.denshead b {
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.beats {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(16, minmax(30px, 1fr));
+  gap: 4px;
+  margin-left: 4px;
+}
+
+/* show/hide switches: a dot, not the amber of an active mode */
+button.switch::before {
+  content: '○ ';
+  color: var(--dim);
+}
+button.switch.on {
+  background: var(--panel);
+  border-color: var(--line);
+  color: var(--text);
+}
+button.switch.on::before {
+  content: '● ';
+  color: var(--play);
+}
+.head {
+  min-width: 70px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+
+/* ---- help mode ---- */
+
+#helpShade {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  cursor: help;
+}
+#help {
+  position: relative;
+  z-index: 30;
+  font-weight: 700;
+}
+#helpBox {
+  position: fixed;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  z-index: 30;
+  width: min(760px, calc(100vw - 32px));
+  padding: 14px 18px;
+  background: var(--bg);
+  border: 2px solid var(--play);
+  border-radius: 10px;
+  box-shadow: 0 8px 30px rgb(0 0 0 / 0.6);
+  pointer-events: none; /* taps go through to what is underneath */
+}
+#helpBox.top {
+  bottom: auto;
+  top: 18px;
+}
+#helpBox p {
+  margin: 0 0 10px;
+  font-size: 17px;
+  line-height: 1.4;
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  font-size: 12px;
+  color: var(--dim);
+}
+.legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.legend .cell {
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+  box-sizing: border-box;
+}
+.helpmark {
+  outline: 3px solid var(--play) !important;
+  outline-offset: 2px;
+}
+
 /* ---- tabs ---- */
 
 #tabs {
   gap: 8px;
 }
+#tabs .editing {
+  min-width: 150px;
+  color: var(--dim);
+}
 #tabs strong {
-  min-width: 84px;
+  margin-left: 4px;
+  font-size: 18px;
   color: var(--accent);
 }
 #tabs button {

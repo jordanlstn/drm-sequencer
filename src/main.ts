@@ -28,7 +28,6 @@ import {
   shiftTrack,
   type Level,
   type Mode,
-  type Pattern,
   type TrackPlay,
   effectiveDensity,
   writeIn,
@@ -70,9 +69,43 @@ const playPage = () => (shownStep < 0 ? -1 : Math.floor((shownStep % longest()) 
 
 const pattern = () => project.patterns[project.current];
 
-function commit() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(project));
+// Every change can be undone. Each save keeps what was there before; changes that
+// belong to one gesture (a drag, a slider move) share a name and count as one step.
+const undoStack: string[] = [];
+let savedState = JSON.stringify(project);
+let lastGesture = '';
+let lastGestureAt = 0;
+
+function save(gesture = '') {
+  const now = JSON.stringify(project);
+  if (now === savedState) return;
+  const at = performance.now();
+  const same = gesture !== '' && gesture === lastGesture && at - lastGestureAt < 1200;
+  if (!same) {
+    undoStack.push(savedState);
+    if (undoStack.length > 100) undoStack.shift();
+  }
+  lastGesture = gesture;
+  lastGestureAt = at;
+  savedState = now;
+  localStorage.setItem(STORAGE_KEY, now);
+}
+
+function commit(gesture = '') {
+  save(gesture);
   render();
+}
+
+function undo() {
+  const before = undoStack.pop();
+  if (before === undefined) return;
+  project = normalizeProject(JSON.parse(before));
+  savedState = before;
+  lastGesture = '';
+  localStorage.setItem(STORAGE_KEY, before);
+  render();
+  renderNotes();
+  renderMidi();
 }
 
 function editTrack(index: number, fn: (t: Track) => Track) {
@@ -256,7 +289,6 @@ function refreshCells() {
 
 /** The slider's middle is "as written"; make it easy to land on. */
 const snapDensity = (v: number) => (Math.abs(v - 1) < 0.07 ? 1 : v);
-const save = () => localStorage.setItem(STORAGE_KEY, JSON.stringify(project));
 
 function render() {
   const p = pattern();
@@ -264,18 +296,30 @@ function render() {
   const tracks = resolveTracks(p);
   const plays = playPattern(p, tracks);
   page = clamp(page, 0, pages - 1);
-  grid.innerHTML = tracks
+  const spacer = '<span class="mini"></span>'.repeat(4);
+  const beats = Array.from({ length: PAGE }, (_, k) => `<span>${k % 4 ? '' : page * PAGE + k + 1}</span>`).join('');
+  const head = `<div class="row head">
+      <span class="name"></span>${spacer}
+      <span class="denshead" title="Each drum's density slider. Left thins its hits out, right adds more. The middle mark plays it exactly as drawn."><span>thin</span><b>Density</b><span>add</span></span>
+      <div class="beats" title="Step numbers. A number marks the start of each beat.">${beats}</div>
+    </div>`;
+  grid.innerHTML = head + tracks
     .map((t, i) => {
       const cells = cellsHtml(tracks, i, plays);
       const linked = isFollower(t, i);
       const under = linked ? `<small>follows ${VOICES[t.follow].name}</small>` : '';
+      const why = linked
+        ? `Greyed out because this drum copies ${VOICES[t.follow].name}. Randomize ${VOICES[t.follow].name} instead.`
+        : t.lock
+          ? 'Greyed out because this drum is locked. Unlock it in the Randomize tab.'
+          : 'Randomize: new random hits for this drum.';
       return `<div class="row${t.mute ? ' muted-row' : ''}${i === selected ? ' selected' : ''}${t.lock ? ' locked' : ''}${linked ? ' follower' : ''}">
-        <button class="name" data-act="select" data-t="${i}">${VOICES[i].name}${under}</button>
-        <button class="mini${t.mute ? ' on' : ''}" data-act="mute" data-t="${i}" title="Mute">M</button>
-        <button class="mini" data-act="roll" data-t="${i}" title="Roll new hits for this track"${t.lock || linked ? ' disabled' : ''}>Roll</button>
-        <button class="mini" data-act="rotL" data-t="${i}" title="Move one step earlier">◀</button>
-        <button class="mini" data-act="rotR" data-t="${i}" title="Move one step later">▶</button>
-        <input type="range" class="dens" min="0" max="2" step="0.02" value="${t.density}" data-act="density" data-t="${i}" title="Density: left thins, right adds ghost hits" />
+        <button class="name" data-act="select" data-t="${i}" title="${VOICES[i].name}. Tap to choose it for the tabs below.${linked ? ` It is copying ${VOICES[t.follow].name}, so its steps cannot be drawn on.` : ''}${t.lock ? ' L means locked: skipped when randomizing all.' : ''}">${VOICES[i].name}${under}</button>
+        <button class="mini${t.mute ? ' on' : ''}" data-act="mute" data-t="${i}" title="Mute: silence this drum, or bring it back.">M</button>
+        <button class="mini" data-act="roll" data-t="${i}" title="${why}"${t.lock || linked ? ' disabled' : ''}>🎲</button>
+        <button class="mini" data-act="rotL" data-t="${i}" title="Move this drum's hits one step earlier.">◀</button>
+        <button class="mini" data-act="rotR" data-t="${i}" title="Move this drum's hits one step later.">▶</button>
+        <input type="range" class="dens" min="0" max="2" step="0.02" value="${t.density}" data-act="density" data-t="${i}" title="Density for ${VOICES[i].name}. Left thins its hits out, right adds more. The middle mark plays it exactly as drawn." />
         <div class="cells" data-row="${i}">${cells}</div>
       </div>`;
     })
@@ -307,7 +351,7 @@ function render() {
   $<HTMLButtonElement>('rollTrackPage').disabled = sel.lock || following || page * PAGE >= sel.length;
   $<HTMLButtonElement>('rollAll').disabled = p.tracks.every((t) => t.lock);
   $<HTMLButtonElement>('rollPage').disabled = $<HTMLButtonElement>('rollAll').disabled;
-  $<HTMLButtonElement>('undoRoll').disabled = !rollHistory.length;
+  $<HTMLButtonElement>('undoRoll').disabled = !undoStack.length;
   modeSelect.value = sel.mode;
   $('echoGroup').hidden = sel.mode !== 'echo';
   $<HTMLInputElement>('echoGap').value = String(sel.echo);
@@ -341,7 +385,10 @@ function render() {
   $('swingOut').textContent = `${Math.round(project.swing * 100)}%`;
   $<HTMLInputElement>('allLen').value = String(longest());
   $('pages').innerHTML = [0, 1, 2, 3]
-    .map((i) => `<button data-page="${i}" class="${i === page ? 'on' : ''}"${i < pages ? '' : ' disabled'}>${i + 1}</button>`)
+    .map(
+      (i) =>
+        `<button data-page="${i}" class="${i === page ? 'on' : ''}"${i < pages ? '' : ' disabled'} title="Page ${i + 1}: steps ${i * PAGE + 1} to ${(i + 1) * PAGE}. Amber is the page on screen; a green outline is the page playing now.${i < pages ? '' : ' Greyed out because no drum is that long yet.'}">${i + 1}</button>`,
+    )
     .join('');
   $('follow').classList.toggle('on', follow);
   $<HTMLButtonElement>('pagesL').disabled = $<HTMLButtonElement>('pagesR').disabled = pages < 2;
@@ -354,11 +401,13 @@ function render() {
 // hits, and a stroke stays on the track it started on.
 let paint: { track: number; level: Level } | undefined;
 
-function setStep(t: number, s: number, level: Level) {
+let stroke = 0; // one drawn stroke is one undo step
+
+function setStep(t: number, s: number, level: Level, gesture = '') {
   const track = pattern().tracks[t];
   if (track.steps[s] === level) return;
   track.steps[s] = level;
-  commit();
+  commit(gesture);
 }
 
 grid.addEventListener('pointerdown', (e) => {
@@ -378,6 +427,7 @@ grid.addEventListener('pointerdown', (e) => {
     return;
   }
   paint = { track: t, level: now === drawLevel ? 0 : drawLevel };
+  stroke++;
   try {
     // keep receiving moves on the grid: the cell itself is replaced on every edit
     grid.setPointerCapture(e.pointerId);
@@ -385,14 +435,14 @@ grid.addEventListener('pointerdown', (e) => {
     /* pointer already gone */
   }
   if (now === paint.level) render();
-  else setStep(t, s, paint.level);
+  else setStep(t, s, paint.level, `stroke${stroke}`);
   audition(t, paint.level);
 });
 
 grid.addEventListener('pointermove', (e) => {
   if (!paint) return;
   const cell = (document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null)?.closest<HTMLElement>('.cell');
-  if (cell && Number(cell.dataset.t) === paint.track) setStep(paint.track, Number(cell.dataset.s), paint.level);
+  if (cell && Number(cell.dataset.t) === paint.track) setStep(paint.track, Number(cell.dataset.s), paint.level, `stroke${stroke}`);
 });
 
 const endPaint = () => (paint = undefined);
@@ -423,7 +473,7 @@ grid.addEventListener('input', (e) => {
   const el = e.target as HTMLInputElement;
   if (el.dataset.act !== 'density') return;
   pattern().tracks[Number(el.dataset.t)].density = snapDensity(Number(el.value));
-  save();
+  save(`density${el.dataset.t}`);
   refreshCells();
 });
 // let go near the middle and the slider settles on it
@@ -434,7 +484,7 @@ grid.addEventListener('change', (e) => {
 
 $<HTMLInputElement>('density').addEventListener('input', (e) => {
   pattern().density = snapDensity(Number((e.target as HTMLInputElement).value));
-  save();
+  save('density');
   refreshCells();
 });
 $<HTMLInputElement>('density').addEventListener('change', (e) => {
@@ -518,7 +568,7 @@ function renderFollows() {
       </div>`;
     })
     .join('');
-  $<HTMLButtonElement>('followUndo').disabled = !rollHistory.length;
+  $<HTMLButtonElement>('followUndo').disabled = !undoStack.length;
 }
 
 $('openFollows').addEventListener('click', () => {
@@ -552,6 +602,66 @@ $('followClear').addEventListener('click', () => {
 $('followUndo').addEventListener('click', () => {
   $('undoRoll').click();
   renderFollows();
+});
+
+// ---- help mode -------------------------------------------------------------
+// Explanations live in each control's title. Touch screens never show those, so
+// help mode puts a clear sheet over the page and explains whatever is tapped.
+
+let helpMark: HTMLElement | undefined;
+
+function explain(el: HTMLElement): string {
+  if (!el.classList.contains('cell')) {
+    const name = el.tagName === 'BUTTON' ? (el.textContent ?? '').trim() : '';
+    return name && name.length < 24 && !el.title.startsWith(name) ? `${name}: ${el.title}` : el.title;
+  }
+  const c = el.classList;
+  const what = c.contains('cut')
+    ? 'A hit you drew that density is holding back. Turn that drum\'s density up to hear it again.'
+    : c.contains('add')
+      ? 'A hit that density has added. It is not part of the drawn pattern unless you tap Keep this.'
+      : c.contains('up')
+        ? 'A hit that density has made louder.'
+        : c.contains('l3')
+          ? 'An accent: the loudest kind of hit.'
+          : c.contains('l2')
+            ? 'A normal hit.'
+            : c.contains('l1')
+              ? 'A ghost: a quiet hit.'
+              : 'An empty step. Tap or drag to draw hits, at the level chosen next to Draw.';
+  return what + (c.contains('roll') ? ' The stripes mean it fires more than once in its step.' : '') + (c.contains('ph') ? ' The green outline is the step playing now.' : '');
+}
+
+function setHelp(on: boolean) {
+  $('helpShade').hidden = $('helpBox').hidden = !on;
+  $('help').classList.toggle('on', on);
+  helpMark?.classList.remove('helpmark');
+  $('helpBox').classList.remove('top');
+  $('helpText').textContent = 'Tap anything to read what it does. Tap ? again when you are done.';
+}
+$('help').addEventListener('click', () => setHelp($('helpShade').hidden));
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'Escape' && !$('helpShade').hidden) setHelp(false);
+});
+
+$('helpShade').addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  // the smallest explained thing under the finger
+  let best: HTMLElement | undefined;
+  let bestArea = Infinity;
+  document.querySelectorAll<HTMLElement>('[title], .cell').forEach((el) => {
+    if (el.closest('dialog, #helpBox') || (!el.title && !el.classList.contains('cell'))) return;
+    const r = el.getBoundingClientRect();
+    const area = r.width * r.height;
+    if (!area || e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) return;
+    if (area < bestArea) [best, bestArea] = [el, area];
+  });
+  helpMark?.classList.remove('helpmark');
+  helpMark = best;
+  best?.classList.add('helpmark');
+  $('helpText').textContent = best ? explain(best) : 'Nothing to explain there. Try a button, a slider or a step.';
+  // keep the box away from what was tapped
+  $('helpBox').classList.toggle('top', e.clientY > window.innerHeight / 2);
 });
 
 // ---- tabs ------------------------------------------------------------------
@@ -603,12 +713,7 @@ showTab();
 
 // ---- dice ------------------------------------------------------------------
 
-// What each roll replaced, newest last, so a roll can be taken back.
-const rollHistory: { index: number; pattern: Pattern }[] = [];
-
 function roll(change: () => void) {
-  rollHistory.push({ index: project.current, pattern: structuredClone(pattern()) });
-  if (rollHistory.length > 30) rollHistory.shift();
   change();
   commit();
 }
@@ -634,16 +739,7 @@ $('rollPage').addEventListener('click', () => {
     pattern().tracks = pattern().tracks.map((t, i) => (t.lock || isFollower(t, i) ? t : diceTrack(t, i, Math.random, from, from + PAGE)));
   });
 });
-$('undoRoll').addEventListener('click', () => {
-  const last = rollHistory.pop();
-  if (!last) return;
-  // the pattern may have been deleted since; then there is nothing to put back
-  if (last.index < project.patterns.length) {
-    project.patterns[last.index] = last.pattern;
-    project.current = last.index;
-  }
-  commit();
-});
+$('undoRoll').addEventListener('click', undo);
 // Write in: what density is playing becomes the pattern, and the sliders go back to
 // centre. Undo takes it back, like a roll.
 $('writeIn').addEventListener('click', () => {
@@ -671,7 +767,7 @@ $('lock').addEventListener('click', () => editTrack(selected, (tr) => ({ ...tr, 
 for (const [id, key] of [['diceQ', 'q'], ['diceE', 'e'], ['diceS', 's']] as const) {
   $<HTMLInputElement>(id).addEventListener('input', (e) => {
     pattern().tracks[selected].dice[key] = Number((e.target as HTMLInputElement).value);
-    save();
+    save('chances');
   });
 }
 
@@ -711,7 +807,7 @@ $<HTMLInputElement>('bpm').addEventListener('change', (e) => {
 $<HTMLInputElement>('swing').addEventListener('input', (e) => {
   project.swing = Number((e.target as HTMLInputElement).value);
   $('swingOut').textContent = `${Math.round(project.swing * 100)}%`;
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(project));
+  save('swing');
 });
 
 // ---- pattern list ----------------------------------------------------------
@@ -883,7 +979,7 @@ $<HTMLInputElement>('preview').addEventListener('change', (e) => {
 function renderNotes() {
   $('notes').innerHTML = VOICES.map(
     (v, i) =>
-      `<label>${v.name} <input type="number" min="0" max="127" data-note="${i}" value="${project.midi.notes[i]}" /></label>`,
+      `${i ? '' : '<span class="head">MIDI notes</span>'}<label>${v.name} <input type="number" min="0" max="127" data-note="${i}" value="${project.midi.notes[i]}" /></label>`,
   ).join('');
 }
 
@@ -972,7 +1068,7 @@ function paintPush() {
   push.button(CC.pageLeft, here > 0 ? COLOR.white : COLOR.off);
   push.button(CC.pageRight, here < pageCount() * 2 - 1 ? COLOR.white : COLOR.off);
   push.button(CC.play, scheduler?.playing ? COLOR.green : COLOR.white);
-  push.button(CC.undo, rollHistory.length ? COLOR.white : COLOR.off);
+  push.button(CC.undo, undoStack.length ? COLOR.white : COLOR.off);
 }
 
 push.onpad = (row, col, velocity) => {
@@ -993,7 +1089,7 @@ push.onencoder = (which: Encoder, steps) => {
   else if (which === 'swing') project.swing = Math.round(clamp(project.swing + steps * 0.01, 0, 0.6) * 100) / 100;
   else if (which === 'master') pattern().density = turn(pattern().density, steps);
   else pattern().tracks[which].density = turn(pattern().tracks[which].density, steps);
-  commit();
+  commit(`knob${which}`);
 };
 
 function movePads(by: number) {

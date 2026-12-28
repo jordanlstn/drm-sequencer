@@ -20,8 +20,8 @@ Open http://localhost:5173 in Chrome or Edge (Web MIDI is needed for the DRM1; F
 The screen is laid out for a touch-screen laptop (about 1440 x 900) and fits without scrolling:
 
 - **Top two rows** hold what you use while it plays: transport, pattern, draw level, pages, master density and the roll buttons.
-- **The grid** fills the middle. Each row has the drum's name, `M` (mute), `Roll`, ◀ ▶ and its density slider.
-- **Tabs under the grid** show one panel at a time. Track, Density and Dice act on the selected track; Pattern and Setup are for everything else (naming, swing, lengths, MIDI, files). Tap the open tab again to close it, or tap **Settings** (top right) to hide the tabs altogether, and the grid takes the room. **Controls** (next to it) hides the `M`, `Roll` and ◀ ▶ buttons on every row, leaving the name and density slider, so the steps get wider.
+- **The grid** fills the middle. Each row has the drum's name, `M` (mute), 🎲 (randomize), ◀ ▶ and its density slider.
+- **Tabs under the grid** show one panel at a time. Track, Density and Randomize act on the selected track; Pattern and Setup are for everything else (naming, swing, lengths, MIDI, files). Tap the open tab again to close it, or tap **Bottom panel** (top right) to hide the tabs altogether, and the grid takes the room. **Row buttons** (next to it) hides the `M`, 🎲 and ◀ ▶ buttons on every row, leaving the name and density slider, so the steps get wider.
 
 - The layout is sized for a touch screen. Tap or drag along a track to draw hits at the level chosen under **Draw** (ghost, normal, accent). Tapping a hit that is already at that level removes it.
 - Per track: tap the name to select it, `M` mutes, ◀ ▶ rotate.
@@ -29,12 +29,12 @@ The screen is laid out for a touch-screen laptop (about 1440 x 900) and fits wit
 - The grid shows 16 steps at a time. Longer patterns get pages (up to four). **Follow** keeps the playing page on screen; picking a page yourself turns Follow off so you can stay and edit.
 - **Density** sliders, one per track and a master: left of centre thins what plays (ghosts drop out first, accents last), right of centre adds ghost hits where that drum tends to want them (kick on off-beats, snare around the backbeat, hats towards 16ths), keeping clear of existing hits so it doesn't turn into rolls. The written pattern is never changed. Held-back hits show as outlines and added ones as dashed steps. **As written** puts everything back to centre. **Write in** does the opposite: what the sliders are playing becomes the written pattern, and the sliders return to centre (one for all tracks next to the master, one per track in the Density tab). Rolls can't be written as steps, so they are dropped. **Undo** takes a write-in back.
 - Under the track bar, each track has its own density settings:
-  - **Right half adds**: ghost hits, echo (a quiet copy a set number of steps later, 1 to 8, then again at twice that), rolls (hits fire two or three times in their step), accents (hits get louder, nothing is added), or nothing.
-  - **Steps aside for**: tap one or more drums, and this track stays silent on steps where any of them plays.
-  - **Reshuffle** changes which hits are added and which drop out first; **Original** goes back to the standard placement.
+  - **Turning up adds**: ghost hits, echo (a quiet copy a set number of steps later, 1 to 8, then again at twice that), rolls (hits fire two or three times in their step), accents (hits get louder, nothing is added), or nothing.
+  - **Go quiet when these play**: tap one or more drums, and this track stays silent on steps where any of them plays.
+  - **New variation** changes which hits are added and which drop out first; **First variation** goes back to the standard placement.
 - **Follows** (in the track bar) links a track to another drum: it plays that drum's hits, later by **Offset** steps, and changes whenever that drum changes. A follower's row shows rounded steps and can't be drawn on; its ◀ ▶ buttons move the offset. Its own mute, density, mode and ducking still apply. Set Follows back to Nothing and the track's own steps return.
 - **Follows** in the second row opens an editor listing all eight tracks with what each follows and its offset. **Randomize** deals out new links (locked tracks are left alone, and at least one drum with hits stays a mother), **Clear all** unlinks everything, and **Undo** steps back.
-- **Dice**: each track has three sliders for how likely a hit is on quarter notes, off-beat 8ths and the 16ths between. **Roll** replaces that track's hits with a new roll; **Roll all** does every track except those with **Lock** on (marked `L`). **Roll page** does the same for only the 16 steps on screen, and the track's own **Roll page** does that for just the selected track. **Undo roll** steps back through earlier rolls. Density and Reshuffle then work on whatever was rolled.
+- **Randomize**: each track has three sliders for how likely a hit is on quarter notes, off-beat 8ths and the 16ths between. **Randomize** replaces that track's hits with new random ones; **Randomize all** does every track except those with **Lock** on (marked `L`). **Roll page** does the same for only the 16 steps on screen, and the track's own **Roll page** does that for just the selected track. **Undo roll** steps back through earlier rolls. Density and Reshuffle then work on whatever was rolled.
 - **Move pages** ◀ ▶ shifts every page one place earlier or later, wrapping round, so page 1 can become page 4 in one tap.
 - **Double** repeats what is there into the next steps and doubles the length, for the whole pattern or just the selected track, so you can vary the second half. It stops at 64 steps.
 - Patterns are named and chosen from the **Pattern** dropdown. **Save as** keeps a copy under a new name, **New** adds an empty one, plus **Rename** and **Delete**.
@@ -52,6 +52,11 @@ The default note numbers are placeholders. Set them to whatever your DRM1 has le
 - `src/engine/`: scheduler, built-in sounds, MIDI out.
 - `src/main.ts`: the UI.
 
+## Finding your way
+
+- **?** (top right) is help mode: tap it, then tap any button, slider or step to read what it does. It also shows a key to the step colours.
+- **Undo** takes back any change, one step at a time: drawing, clearing, randomizing, sliders, tempo.
+
 ## Push 2 (untested on hardware)
 
 Setup → **Connect Push 2**. Close Live first. Chrome asks for full MIDI control, which is needed to switch the Push to its User mode and set pad colours. Written from Ableton's published spec and checked only against a simulated Push.
@@ -65,10 +70,10 @@ Setup → **Connect Push 2**. Close Live first. Chrome asks for full MIDI contro
 | Master knob | Master density |
 | Tempo / Swing knobs | Tempo / swing |
 | Buttons above display | Mute |
-| Buttons below display | Roll |
+| Buttons below display | Randomize |
 | Buttons right of the pads | Select a drum |
 | Arrows ◀ ▶ / ▲ ▼ | Move the selected drum a step / select the drum above or below |
-| Play, Undo | Play/stop, undo a roll |
+| Play, Undo | Play/stop, undo the last change |
 
 Pad colours: amber = hit (dim ghost, bright accent), blue = added by density, dark red = thinned out, white = playhead. The Push's display is not used yet.
 

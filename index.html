@@ -9,24 +9,25 @@
     <!-- Always on screen: transport, then the controls used while playing. -->
     <header class="bar">
       <h1>DRM<span>seq</span></h1>
-      <button id="play" class="primary" title="Space">Play</button>
-      <div class="group">
+      <button id="play" class="primary" title="Start or stop the pattern. The space bar does the same.">Play</button>
+      <div class="group" title="Tempo in beats per minute. One tempo for every pattern.">
         <span>BPM</span>
         <button data-step="-1" data-target="bpm">−</button>
         <input id="bpm" type="number" min="40" max="300" step="1" />
         <button data-step="1" data-target="bpm">+</button>
       </div>
-      <label>Pattern <select id="pattern"></select></label>
-      <div class="group" id="draw">
+      <label title="Choose which pattern to play and edit. Name, copy or delete patterns in the Pattern tab below.">Pattern <select id="pattern"></select></label>
+      <div class="group" id="draw" title="How loud the hits you draw are. Tap or drag on the steps to draw; tap a hit of the same level to remove it.">
         <span>Draw</span>
-        <button data-level="1">Ghost</button>
-        <button data-level="2">Normal</button>
-        <button data-level="3">Accent</button>
+        <button data-level="1" title="Draw quiet hits">Ghost</button>
+        <button data-level="2" title="Draw normal hits">Normal</button>
+        <button data-level="3" title="Draw the loudest hits">Accent</button>
       </div>
       <div class="group right">
-        <button id="sideControls" title="Show or hide the mute, roll and move buttons on each row">Controls</button>
-        <button id="settings" title="Show or hide the settings under the grid">Settings</button>
-        <button id="fullscreen">Full screen</button>
+        <button id="help" title="Help: tap this, then tap anything to read what it does.">?</button>
+        <button id="sideControls" class="switch" title="Show or hide the mute, randomize and move buttons on each row. Hiding them makes the steps wider.">Row buttons</button>
+        <button id="settings" class="switch" title="Show or hide the tabs and panel under the grid. Hiding them makes the steps taller.">Bottom panel</button>
+        <button id="fullscreen" title="Fill the whole screen, or go back to a window.">Full screen</button>
       </div>
     </header>
 
@@ -34,21 +35,24 @@
       <div class="group">
         <span>Page</span>
         <div class="group" id="pages"></div>
-        <button id="follow" title="Keep the page that is playing on screen">Follow</button>
-        <button id="pagesL" title="Move every page one place earlier; the first becomes the last">◀ Pg</button>
-        <button id="pagesR" title="Move every page one place later; the last becomes the first">Pg ▶</button>
+        <button id="follow" title="When on, the screen turns to whichever page is playing.">Follow</button>
+        <div class="group" title="Move whole pages round the pattern. For when page 1 sounds like it should come last.">
+          <span>Move page</span>
+          <button id="pagesL" title="Move every page one place earlier; the first becomes the last">◀</button>
+          <button id="pagesR" title="Move every page one place later; the last becomes the first">▶</button>
+        </div>
       </div>
       <div class="group">
         <span>Density</span>
-        <input id="density" class="dens" type="range" min="0" max="2" step="0.02" title="Thin or thicken every track" />
-        <button id="densityReset" title="Play every track as written">As written</button>
-        <button id="writeInAll" title="Make what the density sliders are playing the written pattern, and centre the sliders">Write in</button>
+        <input id="density" class="dens" type="range" min="0" max="2" step="0.02" title="Density for every drum at once. Left thins the pattern out, right adds hits. The middle mark plays the pattern exactly as drawn." />
+        <button id="densityReset" title="Put every density slider back to the middle, so the pattern plays exactly as drawn.">Reset</button>
+        <button id="writeInAll" title="Keep what the density sliders are playing now: it becomes the drawn pattern, and the sliders go back to the middle.">Keep this</button>
       </div>
       <div class="group right">
-        <button id="openFollows" title="See and change which drums follow which, or deal them out at random">Follows</button>
-        <button id="rollAll" title="Roll new hits for every track that is not locked">Roll all</button>
-        <button id="rollPage" title="Roll new hits for the 16 steps on screen, on every track that is not locked">Roll page</button>
-        <button id="undoRoll" title="Put back what was there before the last roll or write-in">Undo</button>
+        <button id="openFollows" title="See and change which drums copy which, or deal the links out at random.">Follows</button>
+        <button id="rollAll" title="New random hits for every drum that is not locked.">Randomize all</button>
+        <button id="rollPage" title="New random hits on the 16 steps on screen only, for every drum that is not locked.">Randomize page</button>
+        <button id="undoRoll" title="Take back the last change. Works for anything: drawing, clearing, randomizing, sliders.">Undo</button>
       </div>
     </section>
 
@@ -56,115 +60,135 @@
 
     <!-- One panel at a time. The first three act on the selected track. -->
     <nav class="bar" id="tabs">
-      <strong id="trackName"></strong>
-      <button data-tab="track">Track</button>
-      <button data-tab="density">Density</button>
-      <button data-tab="dice">Dice</button>
+      <span class="editing" title="The drum the first three tabs act on. Tap a drum's name on the left to choose another.">Editing <strong id="trackName"></strong></span>
+      <button data-tab="track" title="This drum's length, evenly spread hits, and whether it copies another drum.">Track</button>
+      <button data-tab="density" title="How this drum's density slider behaves.">Density</button>
+      <button data-tab="dice" title="How this drum's random hits are chosen.">Randomize</button>
       <span class="gap"></span>
-      <button data-tab="pattern">Pattern</button>
-      <button data-tab="setup">Setup</button>
+      <button data-tab="pattern" title="Name, copy and delete patterns, swing, and changes to every drum at once.">Pattern</button>
+      <button data-tab="setup" title="MIDI, the Push 2, sounds, and saving to a file.">Setup</button>
     </nav>
 
     <section class="bar panel" data-panel="track">
-      <label>Follows <select id="mother" title="Copy another drum's hits and stay linked to it"></select></label>
-      <div class="group" id="offsetGroup">
+      <label title="Make this drum copy another drum's hits and stay linked to it. Its own hits are kept and come back when you choose Nothing.">Follows <select id="mother"></select></label>
+      <div class="group" id="offsetGroup" title="How many steps later than the drum it follows.">
         <span>Offset</span>
         <button data-step="-1" data-target="motherOffset">−</button>
-        <input id="motherOffset" type="number" min="0" max="63" title="Steps later than the drum it follows" />
+        <input id="motherOffset" type="number" min="0" max="63" />
         <button data-step="1" data-target="motherOffset">+</button>
       </div>
-      <div class="group">
+      <div class="group" title="Replace this drum's hits with this many, spread evenly.">
         <span>Hits</span>
         <button data-step="-1" data-target="hits">−</button>
-        <input id="hits" type="number" min="0" title="Spread this many hits evenly" />
+        <input id="hits" type="number" min="0" />
         <button data-step="1" data-target="hits">+</button>
       </div>
-      <div class="group">
+      <div class="group" title="How many steps this drum plays before it repeats. Drums can have different lengths.">
         <span>Length</span>
         <button data-step="-1" data-target="len">−</button>
         <input id="len" type="number" min="1" max="64" />
         <button data-step="1" data-target="len">+</button>
       </div>
-      <button id="doubleTrack" title="Repeat this track into the next steps and double its length">Double</button>
-      <button id="clearTrack">Clear track</button>
+      <button id="doubleTrack" title="Repeat this drum's hits into the next steps and double its length.">Double</button>
+      <button id="clearTrack" title="Remove all of this drum's hits. Undo brings them back.">Clear track</button>
     </section>
 
     <section class="bar panel" data-panel="density">
-      <label>Right half adds <select id="mode"></select></label>
-      <div class="group" id="echoGroup">
+      <label title="What this drum's density slider adds when you turn it up past the middle.">Turning up adds <select id="mode"></select></label>
+      <div class="group" id="echoGroup" title="How many steps after each hit its echo lands.">
         <span>Echo after</span>
         <button data-step="-1" data-target="echoGap">−</button>
-        <input id="echoGap" type="number" min="1" max="8" title="Steps between a hit and its echo" />
+        <input id="echoGap" type="number" min="1" max="8" />
         <button data-step="1" data-target="echoGap">+</button>
         <span>steps</span>
       </div>
-      <div class="group">
-        <span>Steps aside for</span>
+      <div class="group" title="This drum stays silent on any step where one of the chosen drums plays. Tap drums to choose them.">
+        <span>Go quiet when these play</span>
         <div class="group" id="duck"></div>
       </div>
-      <button id="writeIn" title="Make what this track's density slider is playing its written hits, and centre the slider">Write in</button>
-      <button id="reshuffle" title="Change which hits are added and which drop out first">Reshuffle</button>
-      <button id="unshuffle" title="Back to the standard placement">Original</button>
+      <button id="writeIn" title="Keep what this drum's density slider is playing now: it becomes the drawn hits, and the slider goes back to the middle.">Keep this</button>
+      <button id="reshuffle" title="Same amount of density, but a different choice of which hits are added and which drop out.">New variation</button>
+      <button id="unshuffle" title="Go back to the first choice of added and dropped hits.">First variation</button>
     </section>
 
     <section class="bar panel" data-panel="dice">
-      <label>Quarters <input id="diceQ" type="range" min="0" max="1" step="0.05" /></label>
-      <label>8ths <input id="diceE" type="range" min="0" max="1" step="0.05" /></label>
-      <label>16ths <input id="diceS" type="range" min="0" max="1" step="0.05" /></label>
-      <button id="roll" title="Roll new hits for this track">Roll</button>
-      <button id="rollTrackPage" title="Roll new hits for this track, only on the 16 steps on screen">Roll page</button>
-      <button id="lock" title="Keep this track when rolling all">Lock</button>
+      <span class="hint">Chance of a hit on</span>
+      <label title="How likely a random hit is on each beat.">Beats <input id="diceQ" type="range" min="0" max="1" step="0.05" /></label>
+      <label title="How likely a random hit is halfway between beats.">8ths <input id="diceE" type="range" min="0" max="1" step="0.05" /></label>
+      <label title="How likely a random hit is on the in-between 16th notes.">16ths <input id="diceS" type="range" min="0" max="1" step="0.05" /></label>
+      <button id="roll" title="New random hits for this drum, using the chances on the left.">Randomize</button>
+      <button id="rollTrackPage" title="New random hits for this drum on the 16 steps on screen only.">Randomize page</button>
+      <button id="lock" title="A locked drum is skipped by Randomize all and by Randomize in the Follows window.">Lock</button>
     </section>
 
     <section class="bar panel" data-panel="pattern">
       <div class="group">
-        <button id="rename">Rename</button>
-        <button id="saveAs" title="Save a copy of this pattern under a new name">Save as</button>
-        <button id="newPattern" title="Add an empty pattern">New</button>
-        <button id="deletePattern">Delete</button>
+        <button id="rename" title="Change this pattern's name.">Rename</button>
+        <button id="saveAs" title="Save a copy of this pattern under a new name.">Save as</button>
+        <button id="newPattern" title="Add an empty pattern.">New</button>
+        <button id="deletePattern" title="Delete this pattern. It asks first.">Delete</button>
       </div>
-      <label>Start from
+      <label title="Replace this pattern with a ready-made beat, and set its tempo. Undo brings the old one back.">Replace with
         <select id="template"><option value="">…</option></select>
       </label>
-      <label>Swing <input id="swing" type="range" min="0" max="0.6" step="0.01" /><output id="swingOut"></output></label>
-      <div class="group">
-        <span>Rotate all</span>
-        <button id="rotAllL" title="Rotate every track one step earlier">◀</button>
-        <button id="rotAllR" title="Rotate every track one step later">▶</button>
+      <label title="Delays every second 16th note, for a looser, shuffled feel.">Swing <input id="swing" type="range" min="0" max="0.6" step="0.01" /><output id="swingOut"></output></label>
+      <div class="group" title="Move every drum's hits one step earlier or later.">
+        <span>Move all</span>
+        <button id="rotAllL" title="Move every drum one step earlier">◀</button>
+        <button id="rotAllR" title="Move every drum one step later">▶</button>
       </div>
-      <div class="group">
+      <div class="group" title="Set every drum to the same number of steps.">
         <span>All lengths</span>
         <button data-step="-1" data-target="allLen">−</button>
         <input id="allLen" type="number" min="1" max="64" />
         <button data-step="1" data-target="allLen">+</button>
       </div>
-      <button id="doubleAll" title="Repeat the pattern into the next steps and double its length">Double</button>
-      <button id="clearAll">Clear pattern</button>
+      <button id="doubleAll" title="Repeat the whole pattern into the next steps and double its length.">Double</button>
+      <button id="clearAll" title="Remove every hit in this pattern. Undo brings them back.">Clear pattern</button>
     </section>
 
     <section class="panel" data-panel="setup">
       <div class="bar">
-        <button id="midiConnect">Enable MIDI</button>
-        <label>Output <select id="midiOut"><option value="">None</option></select></label>
-        <label>Channel <input id="midiCh" type="number" min="1" max="16" /></label>
-        <label><input id="preview" type="checkbox" /> Built-in sounds</label>
+        <span class="head">MIDI out</span>
+        <button id="midiConnect" title="Let this page send MIDI. The browser asks once.">Enable MIDI</button>
+        <label title="The MIDI device the drums are sent to, such as the interface the DRM1 is plugged into.">Output <select id="midiOut"><option value="">None</option></select></label>
+        <label title="The MIDI channel the drums are sent on.">Channel <input id="midiCh" type="number" min="1" max="16" /></label>
         <span id="midiStatus" class="hint"></span>
         <div class="group right">
-          <button id="export">Save project file</button>
-          <button id="import">Open project file</button>
+          <button id="export" title="Save every pattern to a file. Patterns otherwise live only in this browser.">Save project file</button>
+          <button id="import" title="Load patterns from a saved file. This replaces what is here; Undo brings it back.">Open project file</button>
           <input id="importFile" type="file" accept="application/json,.json" hidden />
         </div>
       </div>
-      <div class="bar" id="notes"></div>
+      <div class="bar" id="notes" title="The MIDI note sent for each drum. Match these to your drum machine."></div>
       <div class="bar">
+        <span class="head">Push 2</span>
         <button id="pushConnect" title="Use an Ableton Push 2 as the pads, knobs and buttons. Close Live first.">Connect Push 2</button>
         <span id="pushStatus" class="hint"></span>
         <div class="group right">
-          <button id="crunch" title="Run the built-in sounds through the crunch box">Crunch box</button>
-          <a id="crunchLink" href="/crunch.html" target="_blank" class="hint">Open its controls</a>
+          <span class="head">Sound</span>
+          <label title="Play the built-in drum sounds from this computer. Turn off to hear only your drum machine."><input id="preview" type="checkbox" /> Built-in sounds</label>
+          <button id="crunch" title="Run the built-in sounds through the crunch box, a compressor and distortion.">Crunch box</button>
+          <a id="crunchLink" href="/crunch.html" target="_blank" class="hint" title="Open the crunch box's knobs in another window.">Open its controls</a>
         </div>
       </div>
     </section>
+
+    <!-- Help mode: a clear sheet over everything catches the tap, and the box explains it. -->
+    <div id="helpShade" hidden></div>
+    <div id="helpBox" hidden>
+      <p id="helpText"></p>
+      <div class="legend">
+        <span><i class="cell l1"></i>Ghost</span>
+        <span><i class="cell l2"></i>Normal</span>
+        <span><i class="cell l3"></i>Accent</span>
+        <span><i class="cell add"></i>Added by density</span>
+        <span><i class="cell cut"></i>Held back by density</span>
+        <span><i class="cell l2 up"></i>Made louder</span>
+        <span><i class="cell l2 roll"></i>Repeats</span>
+        <span><i class="cell ph"></i>Playing now</span>
+      </div>
+    </div>
 
     <dialog id="followDialog">
       <p>Follows <span class="hint">— a follower copies another drum's hits, later by its offset</span></p>
