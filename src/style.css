@@ -186,7 +186,7 @@ input.dens {
   background: linear-gradient(var(--dim), var(--dim)) center / 2px 26px no-repeat;
 }
 #density {
-  width: 140px;
+  width: 110px;
 }
 
 /* ---- grid ---- */
@@ -556,4 +556,32 @@ dialog .bar {
 }
 .panel .bar + .bar {
   margin-top: 8px;
+}
+
+/* When the second bar needs two lines anyway, lay them out on purpose:
+   Duplicate page sits under the page buttons, the actions stay on the right. */
+@media (min-width: 1040px) and (max-width: 1300px) {
+  #perform {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    grid-template-areas:
+      'pages density'
+      'dup actions';
+  }
+  #pageGroup {
+    grid-area: pages;
+  }
+  #densityGroup {
+    grid-area: density;
+    justify-self: start;
+  }
+  #doubleAll {
+    grid-area: dup;
+    justify-self: start;
+    margin-left: 38px; /* lines up under page 1 */
+  }
+  #actionGroup {
+    grid-area: actions;
+    justify-self: end;
+  }
 }

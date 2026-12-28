@@ -32,10 +32,9 @@
     </header>
 
     <section class="bar" id="perform">
-      <div class="group">
+      <div class="group" id="pageGroup">
         <span>Page</span>
         <div class="group" id="pages"></div>
-        <button id="doubleAll" title="Double: copies the whole pattern into the pages after it and doubles its length, so one page becomes two and two become four. Stops at four pages.">Double</button>
         <button id="follow" title="When on, the screen turns to whichever page is playing.">Follow</button>
         <div class="group" title="Move whole pages round the pattern. For when page 1 sounds like it should come last.">
           <span>Move</span>
@@ -43,13 +42,14 @@
           <button id="pagesR" title="Move every page one place later; the last becomes the first">▶</button>
         </div>
       </div>
-      <div class="group">
+      <button id="doubleAll" title="Copies what is there into new pages after it and doubles the length: one page becomes two, two become four. Stops at four pages.">Duplicate page</button>
+      <div class="group" id="densityGroup">
         <span>Density</span>
         <input id="density" class="dens" type="range" min="0" max="2" step="0.02" title="Density for every drum at once. Left thins the pattern out, right adds hits. The middle mark plays the pattern exactly as drawn." />
         <button id="densityReset" title="Put every density slider back to the middle, so the pattern plays exactly as drawn.">Reset</button>
         <button id="writeInAll" title="Keep what the density sliders are playing now: it becomes the drawn pattern, and the sliders go back to the middle.">Keep this</button>
       </div>
-      <div class="group right">
+      <div class="group right" id="actionGroup">
         <button id="openFollows" title="See and change which drums copy which, or deal the links out at random.">Follows</button>
         <div class="group" title="Three ways to get new random hits. Locked drums are always left alone.">
           <span>Randomize</span>
